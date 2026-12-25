@@ -991,6 +991,16 @@
         }
       }
     },
+    "A New Version of Contacty Is Available" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتوفر إصدار جديد من Contacty"
+          }
+        }
+      }
+    },
     "A backup is kept before the repair." : {
       "localizations" : {
         "ar" : {
@@ -1719,6 +1729,16 @@
         }
       }
     },
+    "Check Again" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التحقق مرة أخرى"
+          }
+        }
+      }
+    },
     "Check Now" : {
       "localizations" : {
         "ar" : {
@@ -2207,12 +2227,12 @@
         }
       }
     },
-    "Contacty %@ is ready" : {
+    "Contacty %@ is ready to install." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الإصدار %@ جاهز"
+            "value" : "الإصدار %@ جاهز للتثبيت."
           }
         }
       }
@@ -2303,6 +2323,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "يعرض Contacty جهات الاتصال المتزامنة مع جوالك ويعدّلها مباشرة. وتبقى على جهازك وفي حساباتك أنت."
+          }
+        }
+      }
+    },
+    "Contacty will open again by itself." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيُفتح Contacty من جديد وحده."
           }
         }
       }
@@ -4093,6 +4123,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "نطق اسم العائلة"
+          }
+        }
+      }
+    },
+    "Later" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لاحقًا"
           }
         }
       }
@@ -8055,6 +8095,36 @@
         }
       }
     },
+    "Update Available" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتوفر تحديث"
+          }
+        }
+      }
+    },
+    "Update Now" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التحديث الآن"
+          }
+        }
+      }
+    },
+    "Update Problem" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر التحديث"
+          }
+        }
+      }
+    },
     "Updates" : {
       "localizations" : {
         "ar" : {
@@ -8271,6 +8341,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "نعم، أزله من غيره"
+          }
+        }
+      }
+    },
+    "You have %@, and %@ is ready. Contacty installs it and opens again by itself. Your contacts are not affected." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لديك الإصدار %1$@، والإصدار %2$@ جاهز. يثبّته Contacty ثم يُفتح من جديد وحده، ولا تتأثر جهات اتصالك."
           }
         }
       }

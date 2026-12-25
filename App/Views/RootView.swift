@@ -24,10 +24,11 @@ struct RootView: View {
                         switch CommandLine.arguments[i + 1] {
                         case "email": EmailCompanySheet(chosen: ["example.com"])
                         case "phone": PhonePrefixSheet(chosen: ["05", "966"])
+                        case "update": VStack(spacing: 0) { UpdateNotice(); SidebarFooter() }.frame(width: 240)
                         default: if let g = book.data.group("g2") { GroupFieldSheet(group: g, field: .company) }
                         }
                     }.appLanguage()
-                } else { workspace }
+                } else { workspace.modifier(UpdateOffer()) }
             } else { Welcome() }
         }
         .task {
@@ -122,23 +123,66 @@ private struct SidebarFooter: View {
     }
 }
 
+/// A new version, on a solid color so it is never lost among the rows behind it.
 private struct UpdateNotice: View {
     @Environment(Updates.self) private var updates
     var body: some View {
-        Group {
-            if case .available(let version) = updates.state {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Contacty \(version) is ready", systemImage: "arrow.down.circle").font(.headline)
-                    HStack {
-                        Button("Install and Relaunch") { Task { await updates.install() } }.buttonStyle(.glass)
-                        Link("What’s New", destination: Updates.page).font(.callout)
-                    }
-                }
-            } else if updates.state == .installing {
-                HStack { ProgressView().controlSize(.small); Text("Installing the update…") }
+        switch updates.state {
+        case .available(let version):
+            card(Color.accentColor) {
+                Label("Update Available", systemImage: "arrow.down.circle.fill").font(.headline)
+                Text("Contacty \(version) is ready to install.").font(.callout)
+                Button { Task { await updates.install() } } label: {
+                    Text("Update Now").fontWeight(.semibold).foregroundStyle(Color.accentColor).frame(maxWidth: .infinity).padding(.vertical, 6)
+                        .background(.white, in: .capsule).contentShape(.capsule)
+                }.buttonStyle(.plain)
+                Link("What’s New", destination: Updates.page).font(.callout).underline().foregroundStyle(.white).frame(maxWidth: .infinity)
             }
+        case .installing:
+            card(Color.accentColor) {
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small).environment(\.colorScheme, .dark)
+                    Text("Installing the update…").font(.headline)
+                }
+                Text("Contacty will open again by itself.").font(.callout)
+            }
+        case .failed(let why):
+            card(Color(nsColor: .systemRed).mix(with: .black, by: 0.25)) {
+                Label("Update Problem", systemImage: "exclamationmark.triangle.fill").font(.headline)
+                Text(why).font(.callout)
+                HStack {
+                    Button("Check Again") { Task { await updates.check() } }
+                    Spacer()
+                    Link("Open GitHub", destination: Updates.page)
+                }.buttonStyle(.plain).font(.callout.weight(.semibold)).underline().foregroundStyle(.white)
+            }
+        default: EmptyView()
         }
-        .padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func card(_ color: Color, @ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) { content() }
+            .fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(color, in: .rect(cornerRadius: 14))
+            .padding(.horizontal, 10).padding(.top, 10)
+            .accessibilityElement(children: .contain)
+    }
+}
+
+/// Asks once about each new version, so it is not missed. Waits while a sheet is open.
+private struct UpdateOffer: ViewModifier {
+    @Environment(Updates.self) private var updates
+    @Environment(Screen.self) private var screen
+    func body(content: Content) -> some View {
+        content.alert("A New Version of Contacty Is Available", isPresented: Binding {
+            updates.offer != nil && screen.sheet == nil
+        } set: { if !$0 { updates.offer = nil } }, presenting: updates.offer) { _ in
+            Button("Update Now") { Task { await updates.install() } }.keyboardShortcut(.defaultAction)
+            Button("Later", role: .cancel) {}
+        } message: { version in
+            Text("You have \(Updates.current), and \(version) is ready. Contacty installs it and opens again by itself. Your contacts are not affected.")
+        }
     }
 }
 

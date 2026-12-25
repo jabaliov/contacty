@@ -78,7 +78,7 @@ Drag people into groups. Browse your contacts by company, department, and job ti
 
 ### Search that understands
 
-Find people by name, email, company, city, or any part of a number. Arabic spelling variants match each other.
+Find people by name, email, company, city, or any part of a number, with or without the country code. Arabic spelling variants match each other.
 
 <div align="center">
 <img src="docs/images/en/search.jpg" width="860" alt="Four different searches, by name, number, city, and company, all find the same sample contact">

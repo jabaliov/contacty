@@ -13,13 +13,26 @@ import Observation
     static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
 
     private(set) var state = State.idle
+    /// The version to ask about in the main window. Each version is asked about once; the sidebar keeps showing it.
+    var offer: String?
     var automatic = UserDefaults.standard.object(forKey: "checkForUpdates") as? Bool ?? true {
         didSet { UserDefaults.standard.set(automatic, forKey: "checkForUpdates") }
     }
 
     init() {
         // Sample data only: shows how a waiting update looks.
-        if Launch.demo, let version = Launch.value("--update") { state = .available(version) }
+        if Launch.demo {
+            if let version = Launch.value("--update") { state = .available(version); if !CommandLine.arguments.contains("--no-offer") { offer = version } }
+            if CommandLine.arguments.contains("--update-failed") { state = .failed(Self.explain(UpdateProblem.download.rawValue)) }
+        } else if !Launch.testing, let known = Self.waiting(UserDefaults.standard.string(forKey: "waitingUpdate"), current: Self.current) {
+            state = .available(known)   // found on an earlier day and not installed yet
+        }
+    }
+
+    /// The remembered version, unless this copy already has it.
+    nonisolated static func waiting(_ known: String?, current: String) -> String? {
+        guard let known, let new = Version(known), let mine = Version(current), mine < new else { return nil }
+        return known
     }
 
     /// Once a day at most, and without a word when there is nothing new.
@@ -38,7 +51,16 @@ import Observation
         let (version, problem) = await ask { service, done in service.latest { done(($0, $1)) } } ?? (nil, UpdateProblem.noAnswer.rawValue)
         if let version, let new = Version(version), let mine = Version(Self.current) {
             UserDefaults.standard.set(Date.now, forKey: "lastUpdateCheck")
-            state = mine < new ? .available(version) : quietly ? .idle : .upToDate
+            let store = UserDefaults.standard
+            if mine < new {
+                state = .available(version)
+                store.set(version, forKey: "waitingUpdate")
+                if quietly, store.string(forKey: "offeredUpdate") != version { offer = version }
+                store.set(version, forKey: "offeredUpdate")
+            } else {
+                state = quietly ? .idle : .upToDate
+                store.removeObject(forKey: "waitingUpdate")
+            }
         } else if !quietly { state = .failed(Self.explain(problem)) }
     }
 

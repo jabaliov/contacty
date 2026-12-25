@@ -2,6 +2,12 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## 1.0.2
+
+- Searching with a country code now finds numbers saved without it, so +966 55 000 0002 finds 055 000 0002
+- A new version is now impossible to miss: Contacty asks once, and a solid card stays in the sidebar until you update
+- A waiting update is remembered after you quit, and an update that fails says why in the sidebar
+
 ## 1.0.1
 
 - A long sidebar no longer shows through the Settings and Help buttons at the bottom

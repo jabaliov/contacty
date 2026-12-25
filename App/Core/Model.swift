@@ -99,6 +99,18 @@ enum Normalize {
         digits.count >= 7 ? String(digits.suffix(9)) : nil
     }
 
+    /// What is left of an international number without its country code, so +966 55… also finds a card that says 055….
+    /// Empty unless the text is clearly international: with + or 00, or too long to be a local number.
+    static func withoutCode(_ value: String) -> [String] {
+        let d = digits(value), typed = value.compactMap(\.wholeNumberValue).prefix(2)
+        guard value.contains("+") || typed == [0, 0] || d.count >= 11, !d.hasPrefix("0") else { return [] }
+        return (1...3).compactMap { n in
+            guard PhoneCode.regions[String(d.prefix(n))] != nil else { return nil }
+            let rest = String(d.dropFirst(n).drop { $0 == "0" })
+            return rest.count >= 5 ? rest : nil
+        }
+    }
+
     /// International form of a Saudi mobile number, or nil when it is anything else or already international.
     static func saudiMobile(_ value: String) -> String? {
         if value.trimmingCharacters(in: .whitespaces).hasPrefix("+") { return nil }
@@ -379,6 +391,7 @@ struct Snapshot: Sendable {
         // Digits only count as a phone search when the query looks like a number.
         let number = query.contains(where: \.isLetter) ? "" : Normalize.digits(query)
         let tail = number.hasPrefix("0") ? String(number.drop { $0 == "0" }) : number
+        let national = number.isEmpty ? [] : Normalize.withoutCode(query)
         let kindOf: [String: String] = if case .kind = scope {
             Dictionary(uniqueKeysWithValues: companyTree.flatMap { k in k.companies.map { ($0.id, k.id) } })
         } else { [:] }
@@ -402,6 +415,10 @@ struct Snapshot: Sendable {
             if words.isEmpty { return true }
             return words.allSatisfy { p.searchText.contains($0) }
                 || (!tail.isEmpty && p.phoneKeys.contains { $0.contains(tail) })
+                || (!national.isEmpty && p.phoneKeys.contains { key in
+                    let local = key.drop { $0 == "0" }
+                    return national.contains { local.hasPrefix($0) }
+                })
         }
         if scope == .birthdays {
             result.sort { Self.daysUntilBirthday($0) < Self.daysUntilBirthday($1) }

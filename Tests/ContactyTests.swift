@@ -320,6 +320,26 @@ import XCTest
         do { _ = try await tool(name, args); XCTFail("should be refused", line: line) } catch {}
     }
 
+    func testInternationalNumberFindsLocalOne() {
+        for q in ["+966 55 000 0002", "+966550000002", "00966550000002", "966550000002", "٠٠٩٦٦٥٥٠٠٠٠٠٠٢", "+966 (0)55 000 0002", "0550000002"] {
+            XCTAssertEqual(find(q).map(\.name), ["سارة العمري"], q)
+        }
+        XCTAssertEqual(find("+966 55 000 0001").count, 2, "the local and the international card")
+        XCTAssertEqual(find("+20 55 000 0099").count, 0)
+        XCTAssertEqual(Normalize.withoutCode("0550000002"), [])
+        XCTAssertEqual(Normalize.withoutCode("2025550102"), [], "ten digits may be a local number")
+        XCTAssertEqual(Normalize.withoutCode("+1 202 555 0102"), ["2025550102"])
+    }
+
+    func testWaitingUpdateIsForgottenOnceInstalled() {
+        XCTAssertEqual(Updates.waiting("1.0.3", current: "1.0.2"), "1.0.3")
+        XCTAssertEqual(Updates.waiting("1.0.10", current: "1.0.9"), "1.0.10")
+        XCTAssertNil(Updates.waiting("1.0.2", current: "1.0.2"))
+        XCTAssertNil(Updates.waiting("1.0.1", current: "1.0.2"))
+        XCTAssertNil(Updates.waiting("junk", current: "1.0.2"))
+        XCTAssertNil(Updates.waiting(nil, current: "1.0.2"))
+    }
+
     func testToolUpdateIsAllOrNothing() async throws {
         let a = try XCTUnwrap(find("خالد").first), b = try XCTUnwrap(find("فهد").first)
         await refused("update_contacts", ["updates": [["ids": [a.id], "job_title": "جديد"], ["ids": [b.id], "remove_phones": ["0559999999"]]]])
