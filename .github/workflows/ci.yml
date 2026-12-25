@@ -27,15 +27,16 @@ jobs:
         run: |
           for screen in "--open Sarah" "--issues" "--settings tools" "--help-topic posters"; do
             for language in en ar; do
-              build/dd/Build/Products/Release/Contacty.app/Contents/MacOS/Contacty --demo $screen -AppleLanguages "($language)" & pid=$!
+              build/dd/Build/Products/Release/Contacty.app/Contents/MacOS/Contacty --demo $screen -AppleLanguages "($language)" -ApplePersistenceIgnoreState YES & pid=$!
               sleep 4; kill -0 $pid; kill $pid
             done
           done
       - name: The command and MCP answer with sample people
         run: |
           app=build/dd/Build/Products/Release/Contacty.app/Contents
-          "$app/MacOS/Contacty" --demo -AppleLanguages "(en)" & pid=$!
-          sleep 6; export CONTACTY_DEMO=1
+          "$app/MacOS/Contacty" --demo -AppleLanguages "(en)" -ApplePersistenceIgnoreState YES & pid=$!   # no "reopen windows?" question after the kills above
+          export CONTACTY_DEMO=1
+          for _ in $(seq 20); do "$app/Helpers/contacty" overview >/dev/null 2>&1 && break; sleep 2; done
           "$app/Helpers/contacty" search "Sarah Bennett" | grep "total: 1"
           echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | "$app/Helpers/contacty" mcp | grep -o '"search_contacts"'
           kill $pid

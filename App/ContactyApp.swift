@@ -37,6 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @State private var updates = Updates()
 
     init() {
+        // Otherwise AppKit takes words such as the name after --open for files, and shows no window.
+        UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
         // AppKit mirrors the window buttons and toolbar only when these are saved before the first window.
         for key in ["AppleTextDirection", "NSForceRightToLeftWritingDirection"] {
             if AppLanguage.isArabic { UserDefaults.standard.set(true, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
