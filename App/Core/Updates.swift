@@ -52,7 +52,8 @@ import Observation
     /// Edits are saved before the app quits.
     static func relaunch() async {
         let ready: Bool? = await call { service, done in service.relaunchAfterQuit { done(true) } }
-        if ready == true { NSApp.terminate(nil) }
+        // From the run loop, not from this task: quitting waits for edits to be saved, and that work also needs the main actor.
+        if ready == true { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
     }
 
     private static func explain(_ problem: String?) -> String {
