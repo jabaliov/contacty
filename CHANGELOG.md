@@ -2,6 +2,10 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## 1.0.3
+
+- The update card in the sidebar is shown in full. In 1.0.2 it could end up below the window, along with Settings and Help
+
 ## 1.0.2
 
 - Searching with a country code now finds numbers saved without it, so +966 55 000 0002 finds 055 000 0002

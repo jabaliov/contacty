@@ -162,7 +162,7 @@ private struct UpdateNotice: View {
 
     private func card(_ color: Color, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) { content() }
-            .fixedSize(horizontal: false, vertical: true)
+            // No fixedSize here: it makes the whole window's content taller than the window, and the bar ends up below it.
             .foregroundStyle(.white).padding(14).frame(maxWidth: .infinity, alignment: .leading)
             .background(color, in: .rect(cornerRadius: 14))
             .padding(.horizontal, 10).padding(.top, 10)
