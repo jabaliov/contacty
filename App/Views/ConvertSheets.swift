@@ -109,7 +109,8 @@ struct PhonePrefixSheet: View {
             Form {
                 Section {
                     TextField("Another Beginning", text: $typed, prompt: Text("Example: 0555"))
-                    TextField("Replace With", text: $new, prompt: Text("Example: \u{2066}+966\u{2069}"))
+                    // The mark keeps the plus sign on the left in Arabic.
+                    TextField("Replace With", text: Binding { "\u{200E}" + new } set: { new = $0.replacingOccurrences(of: "\u{200E}", with: "") }, prompt: Text("Example: \u{2066}+966\u{2069}"))
                     if from.isEmpty {
                         Text("Choose the beginnings to change from the table.").foregroundStyle(.secondary)
                     } else if !to.isEmpty {

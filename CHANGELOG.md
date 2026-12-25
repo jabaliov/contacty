@@ -2,6 +2,11 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## 1.0.1
+
+- A long sidebar no longer shows through the Settings and Help buttons at the bottom
+- The country code in “Replace With” is no longer shown backwards in Arabic
+
 ## 1.0.0
 
 First public release.

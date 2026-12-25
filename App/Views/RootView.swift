@@ -197,7 +197,9 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .safeAreaInset(edge: .bottom) {
+        // A bar, not an inset: long lists fade out under it instead of showing through the buttons.
+        .scrollEdgeEffectStyle(.hard, for: .bottom)
+        .safeAreaBar(edge: .bottom) {
             VStack(spacing: 0) {
                 if book.loaded, !book.data.accounts.contains(where: { !$0.isLocal }) { syncNotice }
                 UpdateNotice()
