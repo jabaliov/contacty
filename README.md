@@ -4,10 +4,10 @@
 
 # Contacty
 
-### Know who's calling. Fix the rest in minutes.
+### The best way to manage your contacts on a Mac.
 
-A free Mac app that turns years of messy contacts into a list you can trust,<br>
-and puts the details that matter on your iPhone's call screen.
+Find what's wrong, fix it in a click, edit hundreds of cards at once,<br>
+and keep everything organized. It's free, and your contacts stay yours.
 
 [![Build](https://github.com/jabaliov/contacty/actions/workflows/ci.yml/badge.svg)](https://github.com/jabaliov/contacty/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/jabaliov/contacty/actions/workflows/codeql.yml/badge.svg)](https://github.com/jabaliov/contacty/actions/workflows/codeql.yml)
@@ -15,54 +15,109 @@ and puts the details that matter on your iPhone's call screen.
 ![macOS 26 or later](https://img.shields.io/badge/macOS-26%20or%20later-black?logo=apple)
 [![MIT license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[**Download**](https://github.com/jabaliov/contacty/releases/latest/download/Contacty.zip) · [Info posters](#info-posters) · [Features](#features) · [AI and Terminal](#ask-an-ai-or-use-terminal) · [Install](#install) · [Privacy](PRIVACY.md) · [العربية](README.ar.md)
+[**Download**](https://github.com/jabaliov/contacty/releases/latest/download/Contacty.zip) · [Features](#features) · [Info posters](#info-posters) · [AI and Terminal](#ask-an-ai-or-use-terminal) · [Install](#install) · [Privacy](PRIVACY.md) · [العربية](README.ar.md)
 
-<img src="docs/images/hero.png" width="860" alt="The Contacty window with a sample card, next to an illustration of an iPhone call that shows the person's job title, company, department, group, city, birthday, and email">
+<img src="docs/images/en/hero.jpg" width="860" alt="The Contacty window listing problems in sample contacts, with two cards for the same person ready to merge. Labels show an email typo fixed, two cards merged into one, and seven cards edited at once">
 
 </div>
 
-## Info posters
+Contacty works on the contacts already on your Mac, the same ones as in Apple's app. Whatever you fix here reaches your iPhone through iCloud.
 
-Your phone rings. You know the name, but not where you know them from.
+| | |
+|---|---|
+| 🩺 **[Find problems](#find-whats-wrong)** | Duplicates, wrong numbers, mistyped emails, missing names, and more |
+| 🔗 **[Merge safely](#merge-without-losing-anything)** | Everything moves to one card before the other is deleted |
+| ✏️ **[Edit in bulk](#edit-hundreds-at-once)** | One change on as many cards as you like |
+| 🧹 **[Clean up values](#one-spelling-everywhere)** | One spelling for each title and company, one format for numbers |
+| 🗂️ **[Organize](#groups-and-companies)** | Groups, companies, departments, and filters |
+| 🔎 **[Search](#search-that-understands)** | By name, number, email, company, or city |
+| 📱 **[Info posters](#info-posters)** | See who's calling, and where you know them from |
+| 🤖 **[AI and Terminal](#ask-an-ai-or-use-terminal)** | An MCP server and a command, both off by default |
 
-An **info poster** answers that before you do. Contacty draws the job title, company, department, groups, city, birthday, and more on the contact's poster, so they fill the iPhone screen during the call.
+## Features
+
+### Find what's wrong
+
+Open **Issues** and Contacty shows every card that needs attention, grouped by problem, with an explanation and a fix. Repeated numbers and extra spaces can be fixed on all cards together. If something isn't a problem, tell Contacty to ignore it.
 
 <div align="center">
-<img src="docs/images/posters.png" width="860" alt="Illustration. A normal call shows only a name. With info posters, three calls also show a job title, company, department, and more, each in its company's color">
+<img src="docs/images/en/issues.jpg" width="860" alt="Eight kinds of problems with sample contacts: saved twice, mistyped email, number that looks wrong, repeated number, no clear name, extra spaces, name in the company field, and no way to get in touch">
 </div>
 
-- **One click for one person, or for hundreds.** Select the cards and choose **Contact Info Poster**.
+### Merge without losing anything
+
+Choose which card stays and what the name should be. Numbers, emails, addresses, notes, and groups all move to it. Contacty checks that everything arrived before it deletes the other card.
+
+<div align="center">
+<img src="docs/images/en/merge.jpg" width="860" alt="Two sample cards for Daniel Brooks become one card that has the number, both emails, the group, the birthday, and the note">
+</div>
+
+### Edit hundreds at once
+
+Select the cards and set a company, department, job title, city, or group for all of them. For a single card, you can edit every field Apple has: phonetic names, related people, social profiles, Hijri birthdays, notes, photos, and posters.
+
+<div align="center">
+<img src="docs/images/en/bulk.jpg" width="860" alt="A list of selected sample contacts next to a panel that sets the company, city, and group for all 148 of them">
+</div>
+
+### One spelling, everywhere
+
+Turn "Eng.", "engineer", and "Enginer" into one job title. Change how numbers begin, such as `07` to `+44` or `05` to `+966`. Fill in the company for everyone whose email ends in the same domain.
+
+<div align="center">
+<img src="docs/images/en/unify.jpg" width="860" alt="Different spellings of a job title, number beginnings, an email domain, and name prefixes, each changed to one value">
+</div>
+
+### Groups and companies
+
+Drag people into groups. Browse your contacts by company, department, and job title without setting anything up. Turn a company into a group, or a group into a value on each card, and combine filters to find exactly who you need.
+
+<div align="center">
+<img src="docs/images/en/organize.jpg" width="860" alt="The Contacty sidebar with groups and companies, next to its ready-made lists and filters">
+</div>
+
+### Search that understands
+
+Find people by name, email, company, city, or any part of a number. Arabic spelling variants match each other.
+
+<div align="center">
+<img src="docs/images/en/search.jpg" width="860" alt="Four different searches, by name, number, city, and company, all find the same sample contact">
+</div>
+
+### Info posters
+
+Your phone rings. You know the name, but not where you know them from. An **info poster** fills the iPhone's call screen with the job title, company, department, groups, city, birthday, and more.
+
+<div align="center">
+<img src="docs/images/en/posters.jpg" width="860" alt="Illustration. A normal call shows only a name. With Contacty, the call screen also shows the job title, company, department, group, city, birthday, and email">
+</div>
+
+- **For one person, or for hundreds.** Select the cards and choose **Contact Info Poster**.
 - **It stays right.** Change the job or the company, and Contacty draws the poster again.
 - **A color for each company**, so you can recognize a client or a colleague at a glance.
 - **You stay in control.** Notes are left out unless you turn them on, and the earlier poster can be brought back.
 
 Prefer a photo? Set your own poster and choose how it's cropped, or make one from the contact's photo.
 
-## Features
+### Private, with a way back
 
-**Find what's wrong.** Contacty lists duplicate cards, numbers that can't be right, mistyped emails such as `gmial.com`, names saved as companies, and cards with no way to reach anyone. Most take one click to fix.
+Cards are backed up on your Mac before each edit, merge, and deletion. There's no account and no tracking, and macOS itself keeps the app off the internet. [Read how](PRIVACY.md).
 
 <div align="center">
-<img src="docs/images/issues.png" width="860" alt="The Issues list with two sample cards for the same person, ready to merge">
+<img src="docs/images/en/safe.jpg" width="860" alt="A backup every time, the app cannot go online, you approve deleting and merging, and the code is open source">
 </div>
 
-**Merge without losing anything.** Numbers, emails, addresses, notes, and groups all move to the card that stays. Contacty checks that everything arrived before it deletes the other card.
+### English and Arabic
 
-**Edit hundreds of cards at once.** Set a company, a city, or a job title for everyone you select. Turn "Eng.", "engineer", and "Engineer" into one spelling. Change the beginning of every number from `05` to `+966`, or fill in the company from an email's domain.
-
-**Groups that work for you.** Drag cards into groups, turn everyone at a company into a group, or turn a group into a value on each card.
-
-**Search that understands.** Find people by name, number, email, company, or city, with or without the country code. Arabic spelling variants match each other.
-
-**Every field Apple has.** Phonetic names, related people, social profiles, Hijri birthdays, notes, photos, and posters. It works on the same contacts as Apple's app, so changes reach your iPhone through iCloud.
-
-**English and Arabic.** Both are complete, and the Arabic window is laid out from right to left. Choose the language in Settings.
-
-**A way back.** Cards are backed up on your Mac before each edit, merge, and deletion.
+Both are complete, and the Arabic window is laid out from right to left. Choose the language in Settings.
 
 ## Ask an AI, or use Terminal
 
 Contacty has a built-in [MCP](https://modelcontextprotocol.io) server and a command, `contacty`. Both are **off until you turn them on** in **Settings > AI and Command Line**, and they work while the app is open.
+
+<div align="center">
+<img src="docs/images/en/ai.jpg" width="860" alt="A sample chat where an assistant finds a contact saved twice and asks before merging, above three contacty commands in Terminal">
+</div>
 
 ### Connect an assistant
 
@@ -233,4 +288,4 @@ If Contacty helps you, a star helps other people find it.
 
 [MIT](LICENSE). Use it, change it, share it, or sell it.
 
-<sub>All names, numbers, and emails in the pictures are made up, and the iPhone screens are illustrations. Contacty is an independent project. It isn't made or endorsed by Apple. iPhone, iCloud, Mac, and macOS are trademarks of Apple Inc.</sub>
+<sub>The pictures are illustrations. All names, numbers, and emails in them are made up. Contacty is an independent project. It isn't made or endorsed by Apple. iPhone, iCloud, Mac, and macOS are trademarks of Apple Inc.</sub>
