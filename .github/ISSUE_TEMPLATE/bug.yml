@@ -1,0 +1,17 @@
+name: Something isn't working
+description: Tell us what went wrong, in English or Arabic
+labels: [bug]
+body:
+  - type: markdown
+    attributes: { value: "**Please don't share real names, phone numbers, emails, or screenshots of your contacts.**" }
+  - type: textarea
+    id: what
+    attributes: { label: "What happened?", description: "What did you expect instead?" }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps, description: "How can we see it too? If it also happens with the sample people (`--demo`), tell us." }
+  - type: input
+    id: version
+    attributes: { label: App and macOS version, placeholder: "1.0.0, macOS 26.2" }
+    validations: { required: true }

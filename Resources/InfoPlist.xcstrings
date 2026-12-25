@@ -1,0 +1,38 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSAppleEventsUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contacty reads and keeps the notes of your cards through the Contacts app, so they are not lost."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يقرأ Contacty ملاحظات البطاقات ويحفظها عبر تطبيق جهات الاتصال حتى لا تضيع."
+          }
+        }
+      }
+    },
+    "NSContactsUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contacty shows your contacts and saves the edits and groups you make."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعرض Contacty جهات اتصالك، ويحفظ عليها التعديلات والمجموعات التي تجريها."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

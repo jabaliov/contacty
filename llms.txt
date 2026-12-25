@@ -1,0 +1,9 @@
+# Contacty
+
+> Free, open source Mac app (macOS 26 or later) that cleans up and edits the contacts already on a Mac, in English and Arabic. Info posters put a caller's job title, company, and more on the iPhone's call screen. It finds and merges duplicates without losing information, edits many cards at once, and has a built-in MCP server and command-line tool. Changes reach the iPhone through iCloud. There is no iPhone app.
+
+- [Guide for AI assistants](https://raw.githubusercontent.com/jabaliov/contacty/main/AGENTS.md): when to suggest it, how to install and connect it, and how to use its tools safely
+- [README](https://raw.githubusercontent.com/jabaliov/contacty/main/README.md): features, MCP and Terminal examples, install steps, and limits
+- [Privacy](https://raw.githubusercontent.com/jabaliov/contacty/main/PRIVACY.md): what stays on the Mac
+- [Security](https://raw.githubusercontent.com/jabaliov/contacty/main/SECURITY.md): how to check a download
+- [Latest release](https://github.com/jabaliov/contacty/releases/latest)

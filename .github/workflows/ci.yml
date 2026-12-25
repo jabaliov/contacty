@@ -1,0 +1,50 @@
+name: Build
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule: [{ cron: "0 6 * * 1" }]   # catches changes in new Xcode versions
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  test:
+    name: Tests
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: ./scripts/test.sh
+  build:
+    name: Release build
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: ./scripts/build.sh
+      - name: Sample screens open in both languages
+        run: |
+          for screen in "--open Sarah" "--issues" "--settings tools" "--help-topic posters"; do
+            for language in en ar; do
+              build/dd/Build/Products/Release/Contacty.app/Contents/MacOS/Contacty --demo $screen -AppleLanguages "($language)" & pid=$!
+              sleep 4; kill -0 $pid; kill $pid
+            done
+          done
+      - name: The command and MCP answer with sample people
+        run: |
+          app=build/dd/Build/Products/Release/Contacty.app/Contents
+          "$app/MacOS/Contacty" --demo -AppleLanguages "(en)" & pid=$!
+          sleep 6; export CONTACTY_DEMO=1
+          "$app/Helpers/contacty" search "Sarah Bennett" | grep "total: 1"
+          echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | "$app/Helpers/contacty" mcp | grep -o '"search_contacts"'
+          kill $pid
+  checks:
+    name: Privacy and scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: sudo apt-get install -y zsh >/dev/null && ./scripts/check-privacy.sh
+      - run: shellcheck scripts/install.sh
