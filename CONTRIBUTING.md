@@ -42,9 +42,11 @@ CONTACTY_DEMO=1 build/dd/Build/Products/Debug/Contacty.app/Contents/Helpers/cont
 1. Merging never loses information. The other cards are deleted only after the kept card is read again and checked.
 2. Back up a card before changing or deleting it.
 3. Tools that delete or make wide changes preview first.
-4. The app gets no internet permission, and no third-party packages are added without a discussion first.
-5. Every text has English and Arabic, in simple words. Check both directions.
-6. The interface follows Apple's Human Interface Guidelines.
+4. Reading and saving contacts take turns: everything that touches `CNContactStore` goes through `SystemBackend` and its lock. Reading during a save takes numbers off cards, and macOS reports success.
+5. Every change goes through `Book.commit`, which reads the cards back and records the change for Undo.
+6. The app gets no internet permission, and no third-party packages are added without a discussion first.
+7. Every text has English and Arabic, in simple words. Check both directions.
+8. The interface follows Apple's Human Interface Guidelines.
 
 ## Permissions while developing
 

@@ -5,7 +5,7 @@ Contacty has no account, no analytics, and no server.
 **On your Mac only**
 
 - Contacty works on the contacts already on your Mac, through Apple's Contacts framework. If you use iCloud or another account, that account syncs your changes, as it does for Apple's own app.
-- Cards are copied to a backups folder before every edit, merge, and deletion. The folder is inside the app's own container. Open it from **Settings > Privacy and Backups**, and delete old files whenever you like. The files aren't encrypted beyond what macOS does.
+- Cards are copied to a backups folder before every edit, merge, and deletion. The folder is inside the app's own container. Open it from **Settings > Privacy and Backups**, and delete old files whenever you like. What Undo needs for the last 50 changes is kept beside it. The files aren't encrypted beyond what macOS does.
 - Info posters can be seen by people near your iPhone when a call comes in. Notes are never written on them unless you turn that on.
 
 **The only connection**

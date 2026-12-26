@@ -885,7 +885,8 @@ import Observation
     }
     private func makeAndFill(_ name: String, _ accountID: String, _ people: [Person]) async {
         let old = Set(data.account(accountID)?.groups.map(\.id) ?? [])
-        guard await run({ try await commit([.createGroup(name: name, accountID: accountID)]) }) else { return }
+        let made = await run { try await commit([.createGroup(name: name, accountID: accountID)]) }
+        guard made else { return }
         if !people.isEmpty, let new = data.account(accountID)?.groups.first(where: { !old.contains($0.id) && $0.name == name }) {
             await add(people, to: new)
         }
