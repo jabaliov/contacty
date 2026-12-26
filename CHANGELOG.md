@@ -2,6 +2,16 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## 1.1.0
+
+- **Fixed: phone numbers could disappear.** When Contacty read your contacts in the background while it was saving many cards, macOS could take numbers off some of them and still report success. Reading and saving now take turns
+- Every save is read back. Anything that didn't arrive is saved again, and you're told if it still doesn't
+- Undo and redo, for edits, merges, deletions, groups, and posters: ⌘Z in the app, `contacty undo` in Terminal, and `undo` for AI assistants. The last 50 changes are kept, even after you quit
+- A new issue finds cards whose number is only in a social profile, where WhatsApp and the call screen don't look, and puts it in the phone field
+- Changing or renaming a company now keeps a backup first, as every other edit does
+
+If you used an earlier version, check **No Phone Number** in the sidebar for people whose number should be there.
+
 ## 1.0.3
 
 - The update card in the sidebar is shown in full. In 1.0.2 it could end up below the window, along with Settings and Help

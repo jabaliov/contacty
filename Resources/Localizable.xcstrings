@@ -257,6 +257,84 @@
         }
       }
     },
+    "%lld cards were changed again since then, so their newer values stay." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيّرت بعد ذلك %#@n1@، فبقيت قيمها الأحدث."
+          },
+          "substitutions" : {
+            "n1" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "بطاقة واحدة"
+                    }
+                  },
+                  "two" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "بطاقتان"
+                    }
+                  },
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg بطاقات"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg بطاقة"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg بطاقة"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@n1@"
+          },
+          "substitutions" : {
+            "n1" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg card"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg cards"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld companies, %lld contacts" : {
       "localizations" : {
         "ar" : {
@@ -951,6 +1029,16 @@
         }
       }
     },
+    "**Undo** (⌘Z) takes back the last change: an edit, a merge, a deletion, a group. The last %lld changes are kept, even after you quit. A field that was changed again since then keeps its newer value." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**تراجع** (⌘Z) يلغي آخر تغيير: تعديل أو دمج أو حذف أو مجموعة. يُحفظ آخر %lld تغييرًا حتى بعد إغلاق التطبيق. والخانة التي تغيّرت بعد ذلك تبقى على قيمتها الأحدث."
+          }
+        }
+      }
+    },
     "**Unify Values** lists every value of a field, such as job titles, with how many cards have it. Change one and it changes everywhere, so “Eng.” and “Engineer” become one." : {
       "localizations" : {
         "ar" : {
@@ -1237,6 +1325,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إضافة موقع"
+          }
+        }
+      }
+    },
+    "Add to Group" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة-إلى-مجموعة"
           }
         }
       }
@@ -1581,6 +1679,16 @@
         }
       }
     },
+    "Cards are also copied to the backups folder before every edit, merge and deletion. To bring one back from there, choose **File › Import Cards** and pick its file." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُنسخ البطاقات أيضًا إلى مجلد النسخ الاحتياطية قبل كل تعديل ودمج وحذف. لإرجاع واحدة منه، اختر **ملف › استيراد بطاقات** ثم اختر ملفها."
+          }
+        }
+      }
+    },
     "Cards are copied here before every edit, merge and deletion. To bring one back, choose File › Import Cards and pick its file. Delete old files whenever you like." : {
       "localizations" : {
         "ar" : {
@@ -1591,22 +1699,22 @@
         }
       }
     },
-    "Cards are copied to the backups folder before every edit, merge and deletion. To bring one back, choose **File › Import Cards** and pick its file." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تُنسخ البطاقات إلى مجلد النسخ الاحتياطية قبل كل تعديل ودمج وحذف. لاستعادة بطاقة اختر **ملف ‹ استيراد بطاقات** وحدد ملفها."
-          }
-        }
-      }
-    },
     "Change" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "تغيير"
+          }
+        }
+      }
+    },
+    "Change Company" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيير-جهة-العمل"
           }
         }
       }
@@ -3673,6 +3781,16 @@
         }
       }
     },
+    "Import Cards" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استيراد-بطاقات"
+          }
+        }
+      }
+    },
     "Import Cards…" : {
       "localizations" : {
         "ar" : {
@@ -4853,6 +4971,16 @@
         }
       }
     },
+    "No number" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بلا رقم"
+          }
+        }
+      }
+    },
     "No way to get in touch" : {
       "localizations" : {
         "ar" : {
@@ -4991,6 +5119,16 @@
         }
       }
     },
+    "Nothing to undo" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد ما يمكن التراجع عنه"
+          }
+        }
+      }
+    },
     "Number Beginning" : {
       "localizations" : {
         "ar" : {
@@ -5017,6 +5155,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "رقم أو بريد مكرر داخل البطاقة"
+          }
+        }
+      }
+    },
+    "Number outside the phone field" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رقم خارج خانة الهاتف"
           }
         }
       }
@@ -5579,6 +5727,26 @@
         }
       }
     },
+    "Redo" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة"
+          }
+        }
+      }
+    },
+    "Redo %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة: %@"
+          }
+        }
+      }
+    },
     "Refresh" : {
       "localizations" : {
         "ar" : {
@@ -5665,6 +5833,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إزالة من البطاقات…"
+          }
+        }
+      }
+    },
+    "Remove from Group" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة-من-مجموعة"
           }
         }
       }
@@ -6959,6 +7137,16 @@
         }
       }
     },
+    "Some information did not reach these cards: %@. Choose Undo to bring them back as they were." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تصل بعض المعلومات إلى هذه البطاقات: %@. اختر «تراجع» لإعادتها كما كانت."
+          }
+        }
+      }
+    },
     "Sort" : {
       "localizations" : {
         "ar" : {
@@ -7049,6 +7237,16 @@
         }
       }
     },
+    "The account that held this card is no longer on this Mac." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحساب الذي كانت فيه هذه البطاقة لم يعد على هذا الماك."
+          }
+        }
+      }
+    },
     "The account “%@” is not clear. Available: %@" : {
       "localizations" : {
         "ar" : {
@@ -7095,6 +7293,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "البطاقة ليس فيها اسم شخص، بل جهة عمل فقط. حدد هل هو اسم شخص أم جهة فعلًا."
+          }
+        }
+      }
+    },
+    "The card has no phone number, but its number is written in a social profile or messaging account. WhatsApp and the call screen look only at the phone field. Repair writes it there and leaves the rest as it is." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد رقم في خانة الهاتف، لكنه مكتوب في حساب تواصل أو مراسلة. واتساب وشاشة الاتصال يقرآن خانة الهاتف فقط. الإصلاح يكتبه فيها ويترك الباقي كما هو."
           }
         }
       }
@@ -7425,6 +7633,16 @@
         }
       }
     },
+    "The last change is not the one you asked for any more. Look at it again with list_changes." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر تغيير لم يعد هو الذي طلبته. راجعه مرة أخرى عبر list_changes."
+          }
+        }
+      }
+    },
     "The most cards in one request is 100." : {
       "localizations" : {
         "ar" : {
@@ -7595,6 +7813,26 @@
         }
       }
     },
+    "The saved copy of this card could not be read." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءة النسخة المحفوظة من هذه البطاقة."
+          }
+        }
+      }
+    },
+    "The saved copy of this change could not be read." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءة النسخة المحفوظة من هذا التغيير."
+          }
+        }
+      }
+    },
     "The system did not allow removing the card from the group. Remove it in the Contacts app." : {
       "localizations" : {
         "ar" : {
@@ -7681,6 +7919,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لا يوجد اسم تتعرف به على صاحب البطاقة."
+          }
+        }
+      }
+    },
+    "There is nothing to redo." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد ما يمكن إعادته."
+          }
+        }
+      }
+    },
+    "There is nothing to undo." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد ما يمكن التراجع عنه."
           }
         }
       }
@@ -7775,12 +8033,12 @@
         }
       }
     },
-    "This deletes from your account and your iPhone. A vCard copy is kept first, which you can import later. It does not include the notes field." : {
+    "This deletes from your account and your iPhone. You can undo it (⌘Z), and a copy is kept in the backups folder. Neither includes the notes field." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سيُحذف من حسابك ومن جوالك. تُحفظ قبل الحذف نسخة vCard يمكنك استيرادها لاحقًا، ولا تشمل حقل الملاحظات."
+            "value" : "يُحذف من حسابك ومن الآيفون. يمكنك التراجع (⌘Z)، وتُحفظ نسخة في مجلد النسخ الاحتياطية. لا تشمل أي منهما خانة الملاحظات."
           }
         }
       }
@@ -7971,6 +8229,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أزل التحديد عن أي بطاقة تخص شخصًا آخر."
+          }
+        }
+      }
+    },
+    "Undo" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تراجع"
+          }
+        }
+      }
+    },
+    "Undo %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تراجع عن: %@"
+          }
+        }
+      }
+    },
+    "Undo %@ (⌘Z)" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تراجع عن: %@ (⌘Z)"
+          }
+        }
+      }
+    },
+    "Undo the last change" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التراجع عن آخر تغيير"
           }
         }
       }

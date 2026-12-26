@@ -100,13 +100,14 @@ struct HelpView: View {
             settings("Turn On and Connect…", .tools)
         case .privacy:
             Text("Contacty has no account, no tracking and no server. The app itself cannot connect to the internet. A separate helper without access to your contacts asks GitHub for updates.")
-            Text("Cards are copied to the backups folder before every edit, merge and deletion. To bring one back, choose **File › Import Cards** and pick its file.")
+            Text("**Undo** (⌘Z) takes back the last change: an edit, a merge, a deletion, a group. The last \(History.limit) changes are kept, even after you quit. A field that was changed again since then keeps its newer value.")
+            Text("Cards are also copied to the backups folder before every edit, merge and deletion. To bring one back from there, choose **File › Import Cards** and pick its file.")
             Button("Show Backups", systemImage: "clock.arrow.circlepath") { book.showBackups() }
             settings("Privacy Settings…", .privacy)
         case .shortcuts:
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 10) {
                 key("⌘N", "New contact"); key("⇧⌘N", "New group"); key("⌘F", "Search"); key("⌘E", "Edit Mode"); key("⌘I", "Import cards")
-                key("⇧⌘U", "Unify values"); key("⌘R", "Refresh"); key("⌘⌫", "Delete the selected cards"); key("⌘,", "Settings"); key("⌘?", "Help")
+                key("⇧⌘U", "Unify values"); key("⌘R", "Refresh"); key("⌘Z", "Undo the last change"); key("⇧⌘Z", "Redo"); key("⌘⌫", "Delete the selected cards"); key("⌘,", "Settings"); key("⌘?", "Help")
             }
         case .problems:
             Text("**No contacts appear.** Check that Contacty is on in Privacy & Security, then Contacts.")

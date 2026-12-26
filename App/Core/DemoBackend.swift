@@ -14,6 +14,8 @@ final class DemoBackend: Backend, @unchecked Sendable {
     private var shelf: [Poster] = []
     /// How often each card was saved.
     private(set) var saves: [String: Int] = [:]
+    /// The next saves lose the phone numbers and still report success, as the real database once did.
+    var savesThatLoseNumbers = 0
     let canUsePosters = true
     func posters(_ ids: [String]?) -> [Poster] { lock.withLock { shelf.filter { ids?.contains($0.contactID) ?? true } } }
     func addPoster(_ poster: Poster) { lock.withLock { shelf.append(poster) } }
@@ -159,6 +161,17 @@ final class DemoBackend: Backend, @unchecked Sendable {
         // Same refusal as the real database.
         for case .update(let c) in changes where notes[c.identifier] != nil { throw Self.noteRefusal }
         for case .deleteGroup(let id) in changes where entries.contains(where: { $0.value.groups.contains(id) && notes[$0.key] != nil }) { throw Self.noteRefusal }
+        let forget = savesThatLoseNumbers > 0
+        if forget { savesThatLoseNumbers -= 1 }
+        defer {
+            if forget {
+                for case .update(let c) in changes {
+                    guard let card = entries[c.identifier]?.card.mutableCopy() as? CNMutableContact else { continue }
+                    card.phoneNumbers = []
+                    entries[c.identifier]?.card = card.copy() as! CNContact
+                }
+            }
+        }
         for change in changes {
             switch change {
             case .create(let c, let account): entries[c.identifier] = Entry(card: c.copy() as! CNContact, account: account, groups: [])

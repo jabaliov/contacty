@@ -30,6 +30,7 @@ Contacty works on the contacts already on your Mac, the same ones as in Apple's 
 | ✏️ **[Edit in bulk](#edit-hundreds-at-once)** | One change on as many cards as you like |
 | 🧹 **[Clean up values](#one-spelling-everywhere)** | One spelling for each title and company, one format for numbers |
 | 🗂️ **[Organize](#groups-and-companies)** | Groups, companies, departments, and filters |
+| ↩️ **[Undo](#private-with-a-way-back)** | Take back any change, even after you quit |
 | 🔎 **[Search](#search-that-understands)** | By name, number, email, company, or city |
 | 📱 **[Info posters](#info-posters)** | See who's calling, and where you know them from |
 | 🤖 **[AI and Terminal](#ask-an-ai-or-use-terminal)** | An MCP server and a command, both off by default |
@@ -101,7 +102,7 @@ Prefer a photo? Set your own poster and choose how it's cropped, or make one fro
 
 ### Private, with a way back
 
-Cards are backed up on your Mac before each edit, merge, and deletion. There's no account and no tracking, and macOS itself keeps the app off the internet. [Read how](PRIVACY.md).
+**Undo** (⌘Z) takes back any of the last 50 changes, large or small, even after you quit. Cards are also backed up on your Mac before each edit, merge, and deletion. There's no account and no tracking, and macOS itself keeps the app off the internet. [Read how](PRIVACY.md).
 
 <div align="center">
 <img src="docs/images/en/safe.jpg" width="860" alt="A backup every time, the app cannot go online, you approve deleting and merging, and the code is open source">
@@ -175,6 +176,9 @@ contacty value-to-group company "Palm Studio" --group "Palm Studio"
 # Info posters for everyone in a group
 contacty search --group Work --limit 200 --json | jq -r '.contacts[].id' | xargs contacty poster --info
 
+# Take back the last change, whoever made it
+contacty undo
+
 # See what looks wrong, then fix extra spaces everywhere
 contacty issues
 contacty fix spaces
@@ -225,7 +229,7 @@ Updates install from inside the app, only when you click. Each one is checked fi
 <details>
 <summary><b>Is it safe for my contacts?</b></summary>
 
-Cards are backed up before edits, merges, and deletions, and merging deletes a card only after its information has arrived. The backups stay on your Mac. To bring a card back, choose **File > Import Cards** and pick its file.
+Every save is read back to make sure it all arrived, and merging deletes a card only after its information has reached the other one. **Undo** (⌘Z) takes back any of the last 50 changes. Cards are also backed up before edits, merges, and deletions, and the backups stay on your Mac. To bring a card back from one, choose **File > Import Cards** and pick its file.
 </details>
 
 <details>

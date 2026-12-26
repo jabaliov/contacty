@@ -139,7 +139,9 @@ import XCTest
         XCTAssertNil(book.message)
         XCTAssertEqual(find("خالد").first?.organization, "عيادة")
         XCTAssertEqual(try book.backend.note(p.id), "مهم")
-        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty, "nothing waiting to be put back")
+        let files = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        XCTAssertFalse(files.contains { $0.hasSuffix(".json") }, "nothing waiting to be put back")
+        XCTAssertTrue(files.contains { $0.hasSuffix(".vcf") }, "changing a company keeps a copy first")
     }
 
     func testCompanies() async throws {
@@ -853,6 +855,177 @@ import XCTest
         XCTAssertNil(book.data.group("g2"))
         XCTAssertEqual(book.data.people(.department, "hci").count, 4)
         XCTAssertEqual(try book.backend.note(p.id), "يحب القهوة")
+    }
+
+    // MARK: Lost numbers and undo
+
+    private var demo: DemoBackend { book.backend as! DemoBackend }
+    /// Everything on every card, its groups and its note, whatever its identifier.
+    private func picture() throws -> [String] {
+        let s = demo.load(), names = Dictionary(uniqueKeysWithValues: s.accounts.flatMap(\.groups).map { ($0.id, $0.name) })
+        return try s.people.map { p in
+            let c = p.card
+            let lists = [c.phoneNumbers.map { ($0.label ?? "") + $0.value.stringValue }, c.emailAddresses.map { $0.value as String }, c.postalAddresses.map(\.value.city),
+                         c.contactRelations.map(\.value.name), c.socialProfiles.map(\.value.username), c.instantMessageAddresses.map(\.value.username), c.dates.map { "\($0.value.year)" }]
+            return ([c.namePrefix, c.givenName, c.familyName, c.nameSuffix, c.organizationName, c.departmentName, c.jobTitle, c.previousFamilyName, p.accountID,
+                     "\(c.birthday?.month ?? 0)", "\(c.nonGregorianBirthday?.month ?? 0)", "\(c.contactType.rawValue)", try book.backend.note(p.id)]
+                + lists.map { $0.joined(separator: ",") } + [p.groupIDs.compactMap { names[$0] }.sorted().joined(separator: ",")]).joined(separator: "|")
+        }.sorted() + s.accounts.flatMap(\.groups).map(\.name).sorted()
+    }
+    /// Does something, takes it back, repeats it, takes it back again. The database must match each time.
+    private func roundTrip(_ what: String, line: UInt = #line, _ work: () async throws -> Void) async throws {
+        let before = try picture(), steps = book.history.undo.count
+        try await work()
+        let after = try picture()
+        XCTAssertNotEqual(before, after, what, line: line)
+        XCTAssertEqual(book.history.undo.count, steps + 1, "\(what): one change", line: line)
+        for _ in 0..<2 {
+            var ok = await book.travel(back: true); XCTAssertTrue(ok, what, line: line)
+            XCTAssertEqual(try picture(), before, "\(what): undone", line: line)
+            ok = await book.travel(back: false); XCTAssertTrue(ok, what, line: line)
+            XCTAssertEqual(try picture(), after, "\(what): repeated", line: line)
+        }
+        let ok = await book.travel(back: true); XCTAssertTrue(ok, what, line: line)
+        XCTAssertEqual(try picture(), before, what, line: line)
+        XCTAssertNil(book.message, line: line)
+    }
+
+    /// The database once reported success and dropped the numbers of 21 cards.
+    func testNumbersLostInASaveComeBack() async throws {
+        let people = book.data.people(in: .company(Normalize.text("شركة النخيل"))), numbers = people.map { $0.card.phoneNumbers.map(\.value.stringValue) }
+        demo.savesThatLoseNumbers = 1
+        await book.setCompany("النخيل", for: people)
+        XCTAssertNil(book.message)
+        let saved = try book.backend.fullCards(people.map(\.id))
+        XCTAssertEqual(saved.map { $0.phoneNumbers.map(\.value.stringValue) }, numbers)
+        XCTAssertEqual(Set(saved.map(\.organizationName)), ["النخيل"])
+    }
+    func testNumbersThatStayLostAreReportedAndUndone() async throws {
+        let p = try XCTUnwrap(find("خالد").first), before = try picture()
+        demo.savesThatLoseNumbers = 4
+        await book.setCompany("عيادة", for: [p])
+        XCTAssertTrue(book.message?.contains("خالد") == true, "the person is told whose card it is")
+        XCTAssertTrue(try book.backend.fullCard(p.id).phoneNumbers.isEmpty)
+        book.message = nil
+        let ok = await book.travel(back: true)
+        XCTAssertTrue(ok)
+        XCTAssertEqual(try picture(), before)
+    }
+
+    func testUndoEverything() async throws {
+        let a = find("احمد"), saud = try XCTUnwrap(find("سعود المالكي").first), khaled = try XCTUnwrap(find("خالد").first)
+        try await roundTrip("company") { await book.renameCompany(book.companies.first { $0.name == "شركة النخيل" }!, to: "جديدة") }
+        try await roundTrip("remove company") { await book.removeCompany(book.companies.first { $0.name == "Northwind" }!) }
+        try await roundTrip("many fields") { await book.bulkEdit([khaled, saud], [.city: "أبها", .job: "مدير"]) }
+        try await roundTrip("numbers") { await book.unifyNumbers(book.data.people) }
+        try await roundTrip("repair") { await book.repair(.repeated, issues(.repeated).flatMap(\.people)) }
+        try await roundTrip("delete with note") { await book.delete([saud], withNotes: true) }
+        let again = try XCTUnwrap(find("سعود المالكي").first)
+        try await roundTrip("delete many") { await book.delete([again, find("نورة")[0], find("ماجد")[0]], withNotes: true) }
+        for (p, n) in zip(a, ["أولى", "ثانية"]) { try book.backend.setNote(n, p.id) }
+        try await roundTrip("merge") {
+            _ = try await tool("merge_contacts", ["ids": a.map(\.id), "confirm": true])
+        }
+    }
+    func testUndoGroups() async throws {
+        try await roundTrip("new group") { await book.createGroup("سفر", in: "icloud", with: find("خالد") + find("هند")) }
+        try await roundTrip("rename group") { await book.renameGroup(work, to: "الشغل") }
+        try await roundTrip("delete group") { await book.deleteGroup(work) }
+        let now = try XCTUnwrap(book.data.accounts[0].groups.first { $0.name == "العمل" })
+        XCTAssertEqual(book.data.people(in: .group(now.id)).count, 3, "its people are back in it")
+        try await roundTrip("join") { await book.add(find("خالد"), to: now) }
+        try await roundTrip("leave") { await book.remove(find("سارة"), from: now) }
+        try await roundTrip("group to value") {
+            _ = try await tool("group_to_value", ["group": "العمل", "field": "department", "value": "HCI", "delete_group": true, "confirm": true])
+        }
+    }
+    func testUndoNewAndEditedCard() async throws {
+        try await roundTrip("new card") {
+            _ = try await tool("create_contacts", ["contacts": [["given": "أداة", "add_phones": ["0550000077"], "add_groups": ["العمل"], "note": "ملاحظة"]]])
+        }
+        let p = try XCTUnwrap(find("خالد").first)
+        try await roundTrip("edit with note") {
+            _ = try await tool("update_contacts", ["updates": [["ids": [p.id], "job_title": "مدير", "set_phones": ["0550000090"], "birthday": "", "note": "جديدة", "add_groups": ["العمل"]]]])
+        }
+    }
+    func testUndoPoster() async throws {
+        let p = try XCTUnwrap(find("ريم").first)
+        await book.setPoster(sample(300, 600, .red, .red), for: [p])
+        let red = try XCTUnwrap(demo.posters([p.id]).first?.data)
+        await book.setPoster(sample(300, 600, .blue, .blue), for: [p])
+        await book.travel(back: true)
+        XCTAssertEqual(demo.posters([p.id]).map(\.data), [red])
+        await book.delete([p])
+        await book.travel(back: true)
+        let back = try XCTUnwrap(find("ريم").first)
+        XCTAssertNotEqual(back.id, p.id)
+        XCTAssertEqual(demo.posters([back.id]).map(\.data), [red], "the poster comes back with the card")
+        await book.travel(back: true)
+        XCTAssertTrue(demo.posters(nil).isEmpty)
+        XCTAssertNil(book.nextUndo)
+        XCTAssertNil(book.message)
+    }
+
+    func testUndoKeepsNewerValues() async throws {
+        let p = try XCTUnwrap(find("خالد").first)
+        await book.bulkEdit([p], [.job: "مدير", .department: "الإدارة"])
+        // As if edited on the phone.
+        let c = CardPart.open(try book.backend.fullCard(p.id)); c.jobTitle = "رئيس"
+        try demo.perform([.update(c)])
+        await book.travel(back: true)
+        let now = try book.backend.fullCard(p.id)
+        XCTAssertEqual(now.jobTitle, "رئيس"); XCTAssertEqual(now.departmentName, "الأسنان")
+        XCTAssertNotNil(book.message, "the person is told")
+    }
+
+    func testHistoryStaysOnDisk() async throws {
+        let place = folder.appending(path: "Undo"), backend = DemoBackend()
+        func open() async -> Book { let b = Book(backend, backupFolder: folder, historyFolder: place, defaults: UserDefaults(suiteName: "tests-\(ProcessInfo.processInfo.processIdentifier)")!); await b.start(); return b }
+        book = await open()
+        let before = try picture()
+        await book.delete(find("خالد"))
+        await book.setCompany("جهة", for: find("سارة"))
+        book = await open()
+        XCTAssertEqual(book.history.undo.count, 2)
+        await book.travel(back: true)
+        await book.travel(back: true)
+        XCTAssertEqual(try picture(), before)
+        book = await open()
+        XCTAssertNil(book.nextUndo)
+        for i in 0..<(History.limit + 3) { await book.setCompany("جهة \(i)", for: find("سارة")) }
+        XCTAssertEqual(book.history.undo.count, History.limit)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: place.path).count, History.limit + 1, "older ones are removed")
+    }
+
+    func testUndoTools() async throws {
+        await refused("undo", [:])
+        _ = try await tool("rename_company", ["from": "شركة النخيل", "to": "جديدة"])
+        let list = try await tool("list_changes")
+        XCTAssertEqual((list["can_undo"] as? [Any])?.count, 1)
+        let ask = try await tool("undo"), plan = try XCTUnwrap(ask["would_undo"] as? [String: Any])
+        XCTAssertEqual(plan["contacts_changed"] as? Int, 2)
+        XCTAssertEqual(find("سارة").first?.organization, "جديدة", "asking changes nothing")
+        await refused("undo", ["id": "another", "confirm": true])
+        _ = try await tool("undo", ["id": plan["id"] as! String, "confirm": true])
+        XCTAssertEqual(find("سارة").first?.organization, "شركة النخيل")
+        _ = try await tool("redo", ["confirm": true])
+        XCTAssertEqual(find("سارة").first?.organization, "جديدة")
+        await refused("redo", ["confirm": true])
+    }
+
+    func testNumberOutsideThePhoneField() async throws {
+        let p = try XCTUnwrap(find("سلمان").first), c = CardPart.open(try book.backend.fullCard(p.id))
+        c.socialProfiles = [CNLabeledValue(label: nil, value: CNSocialProfile(urlString: nil, username: "\u{202D}+966 55 000 0021\u{202C}", userIdentifier: nil, service: "WhatsApp")),
+                            CNLabeledValue(label: nil, value: CNSocialProfile(urlString: nil, username: "salman2030", userIdentifier: nil, service: "X"))]
+        c.instantMessageAddresses = [CNLabeledValue(label: nil, value: CNInstantMessageAddress(username: "0550000021", service: "WhatsApp"))]
+        try demo.perform([.update(c)])
+        await book.reload()
+        XCTAssertEqual(issues(.strayPhone).map(\.people[0].id), [p.id])
+        _ = try await tool("fix_issues", ["kind": "strayPhone"])
+        let now = try book.backend.fullCard(p.id)
+        XCTAssertEqual(now.phoneNumbers.map(\.value.stringValue), ["+966 55 000 0021"])
+        XCTAssertEqual(now.socialProfiles.count, 2, "the rest stays")
+        XCTAssertTrue(issues(.strayPhone).isEmpty)
     }
 
     func testVersions() throws {

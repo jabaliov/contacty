@@ -184,6 +184,8 @@ case "fix":
     _ = simple([:])
     result = call("fix_issues", plain.count > 1 ? ["kind": k, "ids": Array(plain.dropFirst())] : ["kind": k])
 case "unify-numbers": result = call("unify_numbers", simple(["all": "all"]).merging(plain.isEmpty ? [:] : ["ids": plain]) { $1 })
+case "changes": need(0, "changes [--limit N]"); result = call("list_changes", simple(["limit": "limit"], numbers: ["limit"]))
+case "undo", "redo": need(0, command); _ = simple([:]); result = confirmed(command, [:])
 case "call":
     guard let tool = plain.first, plain.count <= 2 else { fail(tr("Usage", "الاستخدام") + ": contacty call TOOL '{…}'") }
     let raw = plain.count < 2 ? Data("{}".utf8) : plain[1] == "-" ? FileHandle.standardInput.readDataToEndOfFile() : Data(plain[1].utf8)
