@@ -162,8 +162,7 @@ import Observation
         try await store(changes)
         generation += 1
         // Whatever the check finds, the save has happened: the list and the history must know about it.
-        var saved: [String: CNContact] = [:], loss: Error?
-        do { saved = try await verify(changes) } catch { loss = error }
+        let (saved, loss) = await verify(changes)
         try writeDown(changes, before, saved)
         for change in changes {
             switch change {
@@ -197,8 +196,8 @@ import Observation
     }
 
     /// Reads the saved cards again. The system can report success and still leave something out, so what is missing is saved again,
-    /// and if it still does not arrive the person is told. Returns the cards as they are now.
-    private func verify(_ changes: [Change]) async throws -> [String: CNContact] {
+    /// and if it still does not arrive the person is told. Returns the cards as they really are now, and what went wrong.
+    private func verify(_ changes: [Change]) async -> (saved: [String: CNContact], loss: Error?) {
         var wanted: [String: CNContact] = [:]
         for change in changes {
             switch change {
@@ -206,7 +205,7 @@ import Observation
             default: break
             }
         }
-        guard !wanted.isEmpty else { return [:] }
+        guard !wanted.isEmpty else { return ([:], nil) }
         let backend = backend, ids = Array(wanted.keys)
         for attempt in 0..<4 {
             var read: [CNContact]?
@@ -215,20 +214,23 @@ import Observation
                 if read == nil { try? await Task.sleep(for: .milliseconds(200)) }
             }
             // A card deleted on another device a moment ago cannot be read, and there is nothing left to check.
-            guard let read else { return [:] }
+            guard let read else { return ([:], nil) }
+            let saved = Dictionary(read.map { ($0.identifier, $0) }, uniquingKeysWith: { a, _ in a })
             let short = read.filter { !CardPart.missing(wanted[$0.identifier] ?? $0, in: $0).isEmpty }
-            if short.isEmpty { return Dictionary(read.map { ($0.identifier, $0) }, uniquingKeysWith: { a, _ in a }) }
+            if short.isEmpty { return (saved, nil) }
             if attempt == 3 {
                 let names = short.prefix(5).map { Person(card: $0, accountID: "", groupIDs: []).name }.joined(separator: tr(", "))
-                throw Failure(tr("Some information did not reach these cards: \(names). Choose Undo to bring them back as they were."))
+                return (saved, Failure(tr("Some information did not reach these cards: \(names). Choose Undo to bring them back as they were.")))
             }
-            try await store(short.map { now in
-                let full = CardPart.open(wanted[now.identifier] ?? now), c = CardPart.open(now)
-                for part in CardPart.missing(full, in: now) { part.copy(full, c) }
-                return .update(c)
-            })
+            do {
+                try await store(short.map { now in
+                    let full = CardPart.open(wanted[now.identifier] ?? now), c = CardPart.open(now)
+                    for part in CardPart.missing(full, in: now) { part.copy(full, c) }
+                    return .update(c)
+                })
+            } catch { return (saved, error) }
         }
-        return [:]
+        return ([:], nil)
     }
 
     /// Notes what these changes did, before the list in the window follows them.

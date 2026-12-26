@@ -88,8 +88,7 @@ extension Book {
             let before = try CardPart.unpack(b), after = try CardPart.unpack(a), current = CardPart.open(card), target = CardPart.open(card)
             var touched = false
             for part in CardPart.all where !part.same(before, after) && !part.same(current, before) {
-                // Something that vanished from the card is no newer value.
-                if part.same(current, after) || part.lost(after, current) { part.copy(before, target); touched = true } else { kept.insert(card.identifier) }
+                if part.same(current, after) { part.copy(before, target); touched = true } else { kept.insert(card.identifier) }
             }
             if touched { changes.append(.update(target)); olds.append(card) }
         }
