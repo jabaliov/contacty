@@ -23,17 +23,24 @@ import Observation
     /// Contacts that have a poster.
     private(set) var posters = Set<String>()
     /// Changes whenever a poster may have changed.
-    private(set) var posterVersion = 0
+    var posterVersion = 0
     var message: String?
 
     /// Set while a tool is at work, so its errors go back to it instead of appearing in the window.
     final class Report: @unchecked Sendable { var text: String?; var failed = false }
     @TaskLocal static var report: Report?
-    private func tell(_ text: String, failed: Bool = false) {
+    func tell(_ text: String, failed: Bool = false) {
         guard let report = Self.report else { message = text; return }
         report.text = text
         report.failed = report.failed || failed
     }
+
+    /// What can be taken back and repeated. Undo.swift carries it out.
+    let history: History
+    @TaskLocal static var recorder: Recorder?
+    func record(_ deeds: [Deed]) { Self.recorder?.add(deeds) }
+    /// Changes when a change was taken back or repeated, so an open form reads its card again.
+    var travels = 0
 
     private let backupFolder: URL
     @ObservationIgnored private let defaults: UserDefaults
@@ -44,7 +51,10 @@ import Observation
     @ObservationIgnored private var recent: [(time: Date, change: Change)] = []
     @ObservationIgnored private let photos = NSCache<NSString, NSImage>()
 
-    init(_ backend: any Backend, backupFolder: URL? = nil, defaults: UserDefaults = .standard) {
+    init(_ backend: any Backend, backupFolder: URL? = nil, historyFolder: URL? = nil, defaults: UserDefaults = .standard) {
+        // Sample data and tests give their own backup folder, and their history lasts until they are closed.
+        history = History(folder: historyFolder
+            ?? (backupFolder == nil ? URL.applicationSupportDirectory.appending(path: "Contacty/Undo", directoryHint: .isDirectory) : nil))
         self.defaults = defaults
         ignored = Set(defaults.stringArray(forKey: "ignoredIssues") ?? [])
         self.backend = backend
@@ -75,13 +85,16 @@ import Observation
     /// Sync arrives in bursts, so wait for it to settle before reading again.
     func storeChanged(after delay: Duration = .seconds(1)) {
         pending?.cancel()
-        pending = Task {
-            try? await Task.sleep(for: delay)
-            guard !Task.isCancelled else { return }
-            photos.removeAllObjects()
-            pending = nil
-            await start()
-            await renewCallerPosters()
+        // What happens later on its own is not part of the change being recorded.
+        Self.$recorder.withValue(nil) {
+            pending = Task {
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled else { return }
+                photos.removeAllObjects()
+                pending = nil
+                await start()
+                await renewCallerPosters()
+            }
         }
     }
 
@@ -136,13 +149,22 @@ import Observation
         await Task.detached(priority: .userInitiated, operation: work).value
     }
 
-    /// Saves to the contacts database, then mirrors the same changes in the window.
-    private func commit(_ changes: [Change]) async throws {
-        guard !changes.isEmpty else { return }
+    private func store(_ changes: [Change]) async throws {
         let backend = backend
         do { try await Self.offMain { try backend.perform(changes) } }
         catch where backend.isNoteRefusal(error) { try await saveAroundNotes(changes) }
+    }
+
+    /// Saves to the contacts database, checks that everything arrived, then mirrors the same changes in the window.
+    func commit(_ changes: [Change]) async throws {
+        guard !changes.isEmpty else { return }
+        let backend = backend, before = try await cardsBefore(changes)
+        try await store(changes)
         generation += 1
+        // Whatever the check finds, the save has happened: the list and the history must know about it.
+        var saved: [String: CNContact] = [:], loss: Error?
+        do { saved = try await verify(changes) } catch { loss = error }
+        try writeDown(changes, before, saved)
         for change in changes {
             switch change {
             case .delete, .deleteGroup, .removeMember: recent.append((.now, change))
@@ -155,11 +177,94 @@ import Observation
         var next = data
         next.apply(changes)
         if changes.contains(where: { if case .createGroup = $0 { true } else { false } }) {
+            let known = Set(data.accounts.flatMap(\.groups).map(\.id))
             next.accounts = try await Self.offMain { try backend.loadAccounts() }
+            for case .createGroup(let name, let account) in changes {
+                record((next.account(account)?.groups ?? []).filter { $0.name == name && !known.contains($0.id) }.map { Deed.groupMade(id: $0.id) })
+            }
             next.apply(recent.map(\.change))
         }
         await show(next)
         storeChanged(after: .seconds(3))
+        if let loss { throw loss }
+    }
+
+    private func cardsBefore(_ changes: [Change]) async throws -> [String: CNContact] {
+        let ids = changes.compactMap { change -> String? in if case .update(let c) = change { c.identifier } else { nil } }
+        guard Self.recorder != nil, !ids.isEmpty else { return [:] }
+        let backend = backend
+        return try await Self.offMain { Dictionary(try backend.fullCards(ids).map { ($0.identifier, $0) }, uniquingKeysWith: { a, _ in a }) }
+    }
+
+    /// Reads the saved cards again. The system can report success and still leave something out, so what is missing is saved again,
+    /// and if it still does not arrive the person is told. Returns the cards as they are now.
+    private func verify(_ changes: [Change]) async throws -> [String: CNContact] {
+        var wanted: [String: CNContact] = [:]
+        for change in changes {
+            switch change {
+            case .create(let c, _), .update(let c): wanted[c.identifier] = c.copy() as? CNContact
+            default: break
+            }
+        }
+        guard !wanted.isEmpty else { return [:] }
+        let backend = backend, ids = Array(wanted.keys)
+        for attempt in 0..<4 {
+            var read: [CNContact]?
+            for _ in 0..<5 where read == nil {
+                read = await Self.background { try? backend.fullCards(ids) }
+                if read == nil { try? await Task.sleep(for: .milliseconds(200)) }
+            }
+            // A card deleted on another device a moment ago cannot be read, and there is nothing left to check.
+            guard let read else { return [:] }
+            let short = read.filter { !CardPart.missing(wanted[$0.identifier] ?? $0, in: $0).isEmpty }
+            if short.isEmpty { return Dictionary(read.map { ($0.identifier, $0) }, uniquingKeysWith: { a, _ in a }) }
+            if attempt == 3 {
+                let names = short.prefix(5).map { Person(card: $0, accountID: "", groupIDs: []).name }.joined(separator: tr(", "))
+                throw Failure(tr("Some information did not reach these cards: \(names). Choose Undo to bring them back as they were."))
+            }
+            try await store(short.map { now in
+                let full = CardPart.open(wanted[now.identifier] ?? now), c = CardPart.open(now)
+                for part in CardPart.missing(full, in: now) { part.copy(full, c) }
+                return .update(c)
+            })
+        }
+        return [:]
+    }
+
+    /// Notes what these changes did, before the list in the window follows them.
+    private func writeDown(_ changes: [Change], _ before: [String: CNContact], _ saved: [String: CNContact]) throws {
+        guard Self.recorder != nil else { return }
+        let known = Dictionary(data.people.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var deeds: [Deed] = []
+        for change in changes {
+            switch change {
+            case .create(let c, _): deeds.append(.created(id: c.identifier))
+            case .update(let c):
+                guard let old = before[c.identifier] else { continue }
+                deeds.append(.updated(id: c.identifier, before: try CardPart.pack(old), after: try CardPart.pack(saved[c.identifier] ?? c)))
+            case .delete(let c):
+                let p = known[c.identifier]
+                deeds += (p?.groupIDs ?? []).sorted().map { .left(id: c.identifier, group: $0) }
+                deeds.append(.deleted(id: c.identifier, card: try CardPart.pack(c), accountID: p?.accountID ?? homeAccountID))
+            // Its identifier is known only once the accounts are read again.
+            case .createGroup: break
+            case .renameGroup(let id, let name): deeds.append(.groupRenamed(id: id, from: data.group(id)?.name ?? name, to: name))
+            case .deleteGroup(let id):
+                guard let g = data.group(id) else { continue }
+                deeds += data.people(in: .group(id)).map { .left(id: $0.id, group: id) }
+                deeds.append(.groupGone(id: id, name: g.name, accountID: g.accountID))
+            case .addMember(let c, let id): if known[c.identifier]?.groupIDs.contains(id) != true { deeds.append(.joined(id: c.identifier, group: id)) }
+            case .removeMember(let c, let id): deeds.append(.left(id: c.identifier, group: id))
+            }
+        }
+        record(deeds)
+    }
+
+    /// Saves a note and writes down what it was.
+    func setNote(_ note: String, _ id: String, was old: String? = nil) throws {
+        let before = try old ?? backend.note(id)
+        try backend.setNote(note, id)
+        record([.note(id: id, before: before, after: note)])
     }
 
     /// The system refuses edits by other apps to a card that has a note. The note is set aside through the
@@ -223,7 +328,23 @@ import Observation
         await run { try await restoreNotes() }
     }
 
-    @discardableResult private func run(_ work: () async throws -> Void) async -> Bool {
+    /// With a title, what `work` does can be taken back as one change. Even when it fails halfway: what was saved until then counts.
+    @discardableResult private func run(_ title: String? = nil, _ work: () async throws -> Void) async -> Bool {
+        guard let title else { return await attempt(work) }
+        return await asOne(title) { await attempt(work) }
+    }
+
+    /// Several steps that are one change to the person.
+    private func asOne<T>(_ title: String, _ work: () async -> T) async -> T {
+        if Self.recorder != nil { return await work() }
+        let recorder = Recorder()
+        let result = await Self.$recorder.withValue(recorder) { await work() }
+        // The Arabic reasons are written for file names, with hyphens between the words.
+        history.add(title.replacingOccurrences(of: "-", with: " "), recorder.close())
+        return result
+    }
+
+    @discardableResult func attempt(_ work: () async throws -> Void) async -> Bool {
         busy = true
         defer { busy = false }
         do { try await work(); return true } catch {
@@ -233,7 +354,7 @@ import Observation
         }
     }
 
-    private func cards(_ people: [Person]) async throws -> [CNContact] {
+    func cards(_ people: [Person]) async throws -> [CNContact] {
         // Contacts rejects a request for zero cards as an invalid one.
         guard !people.isEmpty else { return [] }
         let backend = backend, ids = people.map(\.id)
@@ -258,7 +379,7 @@ import Observation
     /// Returns the saved card's identifier.
     func save(_ draft: Draft, editing person: Person?) async -> String? {
         var id: String?
-        let ok = await run {
+        let ok = await run(person == nil ? tr("New Contact") : tr("Edit")) {
             let card: CNMutableContact
             if let person {
                 let old = try await cards([person])[0]
@@ -266,12 +387,12 @@ import Observation
                 card = old.mutableCopy() as! CNMutableContact
                 draft.apply(to: card)
                 try await commit([.update(card)])
-                if draft.noteChanged { try backend.setNote(draft.note!.trimmingCharacters(in: .whitespacesAndNewlines), card.identifier) }
+                if draft.noteChanged { try setNote(draft.note!.trimmingCharacters(in: .whitespacesAndNewlines), card.identifier, was: draft.originalNote) }
             } else {
                 card = CNMutableContact()
                 draft.apply(to: card)
                 try await commit([.create(card, accountID: draft.accountID)])
-                if draft.noteChanged { try backend.setNote(draft.note!.trimmingCharacters(in: .whitespacesAndNewlines), card.identifier) }
+                if draft.noteChanged { try setNote(draft.note!.trimmingCharacters(in: .whitespacesAndNewlines), card.identifier, was: "") }
             }
             id = card.identifier
             let before = person?.groupIDs ?? []
@@ -284,13 +405,26 @@ import Observation
 
     /// With `withNotes`, notes join the backup, and nothing is deleted if they cannot be read.
     func delete(_ people: [Person], withNotes: Bool = false) async {
-        await run {
-            let cards = try await cards(people)
-            try await backupPosters(people.map(\.id), tr("Delete"))
-            try backup(cards, tr("Delete"), notes: withNotes ? try people.map { try backend.note($0.id) } : [])
+        await run(tr("Delete")) {
+            let cards = try await cards(people), notes = withNotes ? try people.map { try backend.note($0.id) } : []
+            let posters = try await backupPosters(people.map(\.id), tr("Delete"))
+            try backup(cards, tr("Delete"), notes: notes)
+            recordLosing(people, posters, notes)
             try await commit(cards.map { .delete($0) })
             await clearPosters(people.map(\.id))
         }
+    }
+
+    /// The posters and notes that go together with cards about to be deleted.
+    private func recordLosing(_ people: [Person], _ posters: [Poster], _ notes: [String]) {
+        record(posters)
+        record(zip(people, notes).filter { !$1.isEmpty }.map { Deed.note(id: $0.id, before: $1, after: "") })
+    }
+    /// Only the poster in use counts: any others were already behind it.
+    func record(_ posters: [Poster]) {
+        record(Dictionary(grouping: posters, by: \.contactID).map { id, list in
+            Deed.poster(id: id, before: list.max { ($0.used ?? .distantPast) < ($1.used ?? .distantPast) })
+        })
     }
 
     /// One prepared change to one card.
@@ -305,14 +439,14 @@ import Observation
 
     /// Saves any number of prepared changes together.
     func update(_ edits: [Edit]) async {
-        await run {
+        await run(tr("Edit")) {
             try backup(edits.compactMap(\.original), tr("Edit"), notes: edits.map(\.oldNote))
             try await commit(edits.filter(\.touched).map { .update($0.card) })
             try await finish(edits)
         }
     }
     func create(_ edits: [Edit], in accountID: String) async {
-        await run {
+        await run(tr("New Contact")) {
             try await commit(edits.map { .create($0.card, accountID: accountID) })
             try await finish(edits)
         }
@@ -321,14 +455,15 @@ import Observation
         try await commit(edits.flatMap { e in
             e.add.map { .addMember(e.card, groupID: $0) } + e.remove.map { .removeMember(e.card, groupID: $0) }
         })
-        for e in edits { if let note = e.note { try backend.setNote(note, e.card.identifier) } }
+        for e in edits { if let note = e.note { try setNote(note, e.card.identifier, was: e.oldNote) } }
     }
 
     func setCompany(_ name: String, for people: [Person]) async {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        await run {
+        let title = name.isEmpty ? tr("Remove Company") : tr("Change Company")
+        await run(title) {
             let targets = people.filter { $0.card.organizationName != name }
-            if name.isEmpty { try backup(try await cards(targets), tr("Remove Company")) }
+            try backup(try await cards(targets), title)
             try await edit(targets) { c in
                 // Many cards hold nothing but a company. Clearing it would leave them nameless, so it becomes the name.
                 if name.isEmpty, [c.givenName, c.middleName, c.familyName, c.nickname].allSatisfy(\.isEmpty) {
@@ -359,7 +494,7 @@ import Observation
 
     /// Puts people in a company, and in a department and job title when given. Nothing else on the card changes.
     func place(_ people: [Person], company: String, department: String?, job: String?) async {
-        await run {
+        await run(tr("Move to Company")) {
             let targets = people.filter { p in
                 p.card.organizationName != company || (department.map { p.card.departmentName != $0 } ?? false)
                     || (job.map { p.card.jobTitle != $0 } ?? false)
@@ -376,7 +511,7 @@ import Observation
     /// Sets several shared fields on many cards at once. An empty value clears that field.
     @discardableResult func bulkEdit(_ people: [Person], _ changes: [ValueField: String]) async -> Bool {
         let changes = changes.mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        return await run {
+        return await run(tr("Edit Many")) {
             let targets = people.filter { p in changes.contains { f, v in f.values(p.card).first ?? "" != v } }
             try backup(try await cards(targets), tr("Edit Many"))
             try await edit(targets) { c in
@@ -392,7 +527,7 @@ import Observation
 
     func setPrefix(_ prefix: String, for people: [Person]) async {
         let prefix = prefix.trimmingCharacters(in: .whitespacesAndNewlines)
-        await run {
+        await run(tr("Prefix")) {
             let targets = people.filter { $0.card.namePrefix != prefix }
             try backup(try await cards(targets), tr("Prefix"))
             try await edit(targets) { $0.namePrefix = prefix }
@@ -406,7 +541,7 @@ import Observation
         guard !targets.isEmpty else { return 0 }
         // Clearing the company of a card known by nothing else keeps it as the name.
         if field == .company, new.isEmpty { await setCompany("", for: targets); return targets.count }
-        let ok = await run {
+        let ok = await run(tr("Unify \(field.title)")) {
             try backup(try await cards(targets), tr("Unify \(field.title)"))
             try await edit(targets) { field.replace($0, key, with: new) }
         }
@@ -427,7 +562,7 @@ import Observation
     }
 
     func unifyNumbers(_ people: [Person]) async {
-        await run {
+        await run(tr("Unify Numbers")) {
             let targets = numbersToUnify(people)
             try backup(try await cards(targets), tr("Unify Numbers"))
             try await edit(targets) { c in
@@ -441,7 +576,7 @@ import Observation
     /// Rewrites how numbers begin. Returns how many numbers changed, or nil when the saving failed.
     func replacePrefixes(_ from: [String], with to: String, of people: [Person]) async -> Int? {
         let plan = PhonePrefix.plan(people, from: from, to: to)
-        let ok = await run {
+        let ok = await run(tr("Number Beginnings")) {
             try backup(try await cards(plan.people), tr("Number Beginnings"))
             try await edit(plan.people) { PhonePrefix.apply($0, from: from, to: to) }
         }
@@ -452,7 +587,7 @@ import Observation
     func makeGroup(_ name: String, with people: [Person]) async -> [GroupInfo] {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines), key = Normalize.text(name)
         var groups: [GroupInfo] = []
-        let ok = await run {
+        let ok = await run(tr("New Group")) {
             guard !name.isEmpty, !people.isEmpty else { throw Failure(tr("This group has no cards.")) }
             for account in data.accounts {
                 let mine = people.filter { $0.accountID == account.id }
@@ -473,6 +608,9 @@ import Observation
 
     /// Gives the group's members a value in one field. The group goes only after that is saved.
     func turn(_ g: GroupInfo, into field: ValueField, _ value: String, keepOthers: Bool, deleting: Bool) async -> Bool {
+        await asOne(tr("Edit Many")) { await fill(g, field, value, keepOthers, deleting) }
+    }
+    private func fill(_ g: GroupInfo, _ field: ValueField, _ value: String, _ keepOthers: Bool, _ deleting: Bool) async -> Bool {
         let plan = Assignment(field, value, data.people(in: .group(g.id)))
         guard await bulkEdit(plan.targets(keepOthers: keepOthers), [field: value]) else { return false }
         return deleting ? await run {
@@ -485,7 +623,7 @@ import Observation
     /// Merges into `primary`. The other cards are deleted only after the database confirms that
     /// the kept card holds all of their fields, notes and groups.
     func merge(_ people: [Person], into primary: Person, name: PersonName) async -> Bool {
-        await run {
+        await run(tr("Merge")) {
             let others = people.filter { $0.id != primary.id }
             let originals = try await cards([primary] + others)
             // Read first: if notes cannot be read, stop before touching anything.
@@ -505,7 +643,7 @@ import Observation
             let groups = primary.groupIDs.union(others.flatMap(\.groupIDs)).filter { data.group($0)?.accountID == primary.accountID }
             try await commit([.update(target)] + groups.subtracting(primary.groupIDs).map { .addMember(target, groupID: $0) })
             let note = Merger.notes(notes)
-            if note != notes[0] { try backend.setNote(note, primary.id) }
+            if note != notes[0] { try setNote(note, primary.id, was: notes[0]) }
 
             var complete = false
             for _ in 0..<20 where !complete {
@@ -517,6 +655,7 @@ import Observation
             guard complete else {
                 throw Failure(tr("Contacty could not confirm that everything reached the card that stays, so no card was deleted."))
             }
+            recordLosing(others, old.filter { $0.contactID != primary.id }, Array(notes.dropFirst()))
             try await commit(originals.dropFirst().map { .delete($0) })
             await clearPosters(others.map(\.id))
         }
@@ -535,11 +674,12 @@ import Observation
     }
 
     /// Saves the new poster, makes sure it is there, and only then removes the ones before it.
-    private func put(_ poster: Poster, on id: String) async throws {
+    func put(_ poster: Poster, on id: String) async throws {
         let backend = backend
         var fresh = poster
         (fresh.id, fresh.contactID, fresh.used) = (UUID().uuidString, id, .now)
         let new = fresh
+        if Self.recorder != nil { record([.poster(id: id, before: try await self.poster(id))]) }
         try await Self.offMain {
             let before = try backend.posters([id]).map(\.id)
             try backend.addPoster(new)
@@ -552,7 +692,7 @@ import Observation
     }
 
     /// The system keeps a poster after its card is deleted. The card is gone and the poster is in the backup, so a refusal here changes nothing.
-    private func clearPosters(_ ids: [String]) async {
+    func clearPosters(_ ids: [String]) async {
         let backend = backend
         guard backend.canUsePosters else { return }
         try? await Self.offMain { for p in try backend.posters(ids) { try backend.removePoster(p.id) } }
@@ -560,14 +700,14 @@ import Observation
     }
 
     /// The Mac sends a poster to the phone only along with its card, so the card is saved again as it is.
-    private func send(_ people: [Person]) async throws {
+    func send(_ people: [Person]) async throws {
         do { try await edit(people) { _ in } } catch {
             throw Failure(tr("The poster changed on this Mac but has not been sent to the iPhone yet. It will arrive with the next edit of the card. (\(error.localizedDescription))"))
         }
     }
 
     @discardableResult func setPoster(_ picture: CGImage, crop: PosterCrop = PosterCrop(), for people: [Person]) async -> Bool {
-        await run {
+        await run(tr("Poster")) {
             defer { posterVersion += 1 }
             try await backupPosters(people.map(\.id), tr("Poster"))
             for p in people { try await put(try await Self.offMain { try PosterImage.make(picture, crop: crop, for: p.id) }, on: p.id) }
@@ -576,10 +716,10 @@ import Observation
     }
 
     @discardableResult func removePosters(_ people: [Person]) async -> Bool {
-        await run {
+        await run(tr("Poster")) {
             defer { posterVersion += 1 }
             let backend = backend, ids = people.map(\.id)
-            try await backupPosters(ids, tr("Poster"))
+            record(try await backupPosters(ids, tr("Poster")))
             try await Self.offMain {
                 for p in try backend.posters(ids) { try backend.removePoster(p.id) }
                 guard try backend.posters(ids).isEmpty else { throw Failure(tr("The poster was not removed.")) }
@@ -591,7 +731,7 @@ import Observation
 
     /// Brings back the poster this card had before its last change. The one it has now is kept, so doing it again undoes it.
     @discardableResult func restorePoster(_ person: Person) async -> Bool {
-        await run {
+        await run(tr("Poster")) {
             defer { posterVersion += 1 }
             let now = try await poster(person.id), folder = backupFolder, id = person.id
             let saved = try await Self.offMain { () -> Poster? in
@@ -625,8 +765,8 @@ import Observation
 
     /// Draws what the call screen does not show onto a poster and saves it. A picture already used as the poster stays behind the text.
     /// The note is left out unless asked for: anyone near the phone can read the poster.
-    @discardableResult func makeCallerPosters(_ people: [Person], note: Bool = false) async -> Bool {
-        await run {
+    @discardableResult func makeCallerPosters(_ people: [Person], note: Bool = false, byItself: Bool = false) async -> Bool {
+        await run(byItself ? nil : tr("Poster")) {
             defer { posterVersion += 1 }
             let backend = backend
             let plan = try people.map { p in (p, callerInfo(p, note: note ? try backend.note(p.id) : "")) }.filter { !$1.isEmpty }
@@ -673,12 +813,12 @@ import Observation
             guard changed, !info.isEmpty else { continue }
             leaveAlone.insert(p.id)
             guard let now = try? await poster(p.id), CallerRecord.key(now) == key else { continue }
-            await makeCallerPosters([p], note: record.note)
+            await makeCallerPosters([p], note: record.note, byItself: true)
         }
     }
 
     nonisolated private static let posterFile = ".poster"
-    @discardableResult private func backupPosters(_ ids: [String], _ reason: String) async throws -> [Poster] {
+    @discardableResult func backupPosters(_ ids: [String], _ reason: String) async throws -> [Poster] {
         let backend = backend, folder = backupFolder, name = Self.stamp(reason)
         guard backend.canUsePosters, !ids.isEmpty else { return [] }
         return try await Self.offMain {
@@ -698,7 +838,7 @@ import Observation
     func restoreIgnored() { ignored = [] }
 
     func repair(_ kind: IssueKind, _ people: [Person]) async {
-        await run {
+        await run(tr("Repair")) {
             try backup(try await cards(people), tr("Repair"))
             try await edit(people) { Doctor.repair(kind, $0) }
         }
@@ -706,7 +846,7 @@ import Observation
 
     /// The shared number or address belongs to `owner`; the other cards lose it.
     func detach(_ issue: Issue, owner: Person) async {
-        await run {
+        await run(tr("Separate")) {
             let others = issue.people.filter { $0.id != owner.id }
             try backup(try await cards(others), tr("Separate"))
             try await edit(others) { Doctor.detach(issue, $0) }
@@ -715,7 +855,7 @@ import Observation
 
     /// Takes only the faulty number or address off the card.
     func removeValue(_ issue: Issue) async {
-        await run {
+        await run(tr("Delete Value")) {
             try backup(try await cards(issue.people), tr("Delete Value"))
             try await edit(issue.people) { c in
                 if issue.kind == .badPhone { c.phoneNumbers.removeAll { $0.value.stringValue == issue.value } }
@@ -724,30 +864,41 @@ import Observation
         }
     }
 
-    func markAsCompany(_ p: Person) async { await run { try await edit([p]) { $0.contactType = .organization } } }
+    func markAsCompany(_ p: Person) async {
+        await run(tr("Edit")) {
+            try backup(try await cards([p]), tr("Edit"))
+            try await edit([p]) { $0.contactType = .organization }
+        }
+    }
 
     func setName(_ name: String, for p: Person) async {
-        await run { try await edit([p]) { PersonName(given: name).apply(to: $0) } }
+        await run(tr("Edit")) {
+            try backup(try await cards([p]), tr("Edit"))
+            try await edit([p]) { PersonName(given: name).apply(to: $0) }
+        }
     }
 
     // MARK: Groups
 
     func createGroup(_ name: String, in accountID: String, with people: [Person] = []) async {
+        await asOne(tr("New Group")) { await makeAndFill(name, accountID, people) }
+    }
+    private func makeAndFill(_ name: String, _ accountID: String, _ people: [Person]) async {
         let old = Set(data.account(accountID)?.groups.map(\.id) ?? [])
         guard await run({ try await commit([.createGroup(name: name, accountID: accountID)]) }) else { return }
         if !people.isEmpty, let new = data.account(accountID)?.groups.first(where: { !old.contains($0.id) && $0.name == name }) {
             await add(people, to: new)
         }
     }
-    func renameGroup(_ g: GroupInfo, to name: String) async { await run { try await commit([.renameGroup(id: g.id, name: name)]) } }
-    func deleteGroup(_ g: GroupInfo) async { await run { try await commit([.deleteGroup(id: g.id)]) } }
+    func renameGroup(_ g: GroupInfo, to name: String) async { await run(tr("Rename Group")) { try await commit([.renameGroup(id: g.id, name: name)]) } }
+    func deleteGroup(_ g: GroupInfo) async { await run(tr("Delete Group")) { try await commit([.deleteGroup(id: g.id)]) } }
 
     /// A group can only hold cards from its own account.
     func add(_ people: [Person], to g: GroupInfo) async {
         let fitting = people.filter { $0.accountID == g.accountID }
         let new = fitting.filter { !$0.groupIDs.contains(g.id) }
         if !new.isEmpty {
-            guard await run({ try await commit(new.map { .addMember($0.card, groupID: g.id) }) }) else { return }
+            guard await run(tr("Add to Group"), { try await commit(new.map { .addMember($0.card, groupID: g.id) }) }) else { return }
         }
         let skipped = people.count - fitting.count
         if skipped > 0 {
@@ -756,7 +907,7 @@ import Observation
     }
     func remove(_ people: [Person], from g: GroupInfo) async {
         let ids = Set(people.map(\.id))
-        await run {
+        await run(tr("Remove from Group")) {
             // Membership is read from the current data: the caller may hold an older copy of the card.
             try await commit(data.people.filter { ids.contains($0.id) && $0.groupIDs.contains(g.id) }
                 .map { .removeMember($0.card, groupID: g.id) })
@@ -769,7 +920,7 @@ import Observation
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         var count = 0
-        let ok = await run {
+        let ok = await run(tr("Import Cards")) {
             let cards = try CNContactVCardSerialization.contacts(with: Data(contentsOf: url))
             guard !cards.isEmpty else { throw Failure(tr("This file has no cards.")) }
             count = cards.count
@@ -786,7 +937,7 @@ import Observation
         return "\(stamp) \(reason) \(UUID().uuidString.prefix(4))"
     }
 
-    private func backup(_ cards: [CNContact], _ reason: String, notes: [String] = []) throws {
+    func backup(_ cards: [CNContact], _ reason: String, notes: [String] = []) throws {
         guard !cards.isEmpty else { return }
         try FileManager.default.createDirectory(at: backupFolder, withIntermediateDirectories: true)
         let name = Self.stamp(reason)

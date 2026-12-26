@@ -235,6 +235,13 @@ struct AppCommands: Commands {
             Button("Phone Number Beginnings…", systemImage: "phone.badge.checkmark") { screen.sheet = .phonePrefix }.disabled(!ready)
             Button("Show Backups", systemImage: "clock.arrow.circlepath") { book.showBackups() }
         }
+        CommandGroup(replacing: .undoRedo) {
+            // Always on: while typing, they belong to the text.
+            Button(book.nextUndo.map { tr("Undo \($0.title)") } ?? tr("Undo"), systemImage: "arrow.uturn.backward") { Travel.go(back: true, book, screen) }
+                .keyboardShortcut("z")
+            Button(book.nextRedo.map { tr("Redo \($0.title)") } ?? tr("Redo"), systemImage: "arrow.uturn.forward") { Travel.go(back: false, book, screen) }
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+        }
         CommandGroup(after: .textEditing) {
             Button("Search Contacts", systemImage: "magnifyingglass") { screen.searching = true }
                 .keyboardShortcut("f").disabled(!ready)
@@ -248,6 +255,34 @@ struct AppCommands: Commands {
             Link("Report a Problem", destination: Updates.issues)
             Link("Contacty on GitHub", destination: Updates.project)
         }
+    }
+}
+
+/// Undo and Redo. While a text field has typing of its own to take back, that comes first, as in any app.
+@MainActor enum Travel {
+    static func go(back: Bool, _ book: Book, _ screen: Screen) {
+        if let text = NSApp.keyWindow?.firstResponder as? NSText, let manager = text.undoManager, back ? manager.canUndo : manager.canRedo {
+            back ? manager.undo() : manager.redo()
+        } else { cards(back: back, book, screen) }
+    }
+    static func cards(back: Bool, _ book: Book, _ screen: Screen) {
+        guard book.access == .granted, book.loaded, !book.busy, screen.sheet == nil else { NSSound.beep(); return }
+        Task {
+            // Typing that was not saved yet is the last change.
+            await screen.finishSaving(book)
+            if back ? book.nextUndo == nil : book.nextRedo == nil { NSSound.beep() } else { await book.travel(back: back) }
+        }
+    }
+}
+
+/// In the toolbar, so taking a change back is always in sight.
+struct UndoButton: View {
+    @Environment(Book.self) private var book
+    @Environment(Screen.self) private var screen
+    var body: some View {
+        Button("Undo", systemImage: "arrow.uturn.backward") { Travel.cards(back: true, book, screen) }
+            .disabled(book.nextUndo == nil || book.busy)
+            .help(book.nextUndo.map { tr("Undo \($0.title) (⌘Z)") } ?? tr("Nothing to undo"))
     }
 }
 

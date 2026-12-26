@@ -186,6 +186,8 @@ import OSLog
             await stored("all fields") { s in s.people.contains { $0.id == id && $0.card.jobTitle == "مسمى" } }
         } else { check("all fields saved", false) }
 
+        await crowd(book, tag, account, check)
+
         if !mine().isEmpty { await book.delete(mine()) }
         check("delete card", mine().isEmpty)
         if let group { await book.deleteGroup(group) }
@@ -198,5 +200,48 @@ import OSLog
               && book.data.accounts.flatMap(\.groups).count == before.groups)
         log.notice("DONE failures=\(failures, privacy: .public)")
         book.message = failures == 0 ? "Self check passed." : "Self check: \(failures) steps failed."
+    }
+
+    /// Saves many cards at once while the list is being read over and over, which once took numbers off their cards.
+    /// Then takes the changes back. `--crowd 32` makes it larger.
+    private static func crowd(_ book: Book, _ tag: String, _ account: String, _ check: @MainActor (String, Bool) -> Void) async {
+        let count = Launch.value("--crowd").flatMap(Int.init) ?? 4, rounds = count > 4 ? 12 : 2, backend = book.backend
+        func number(_ i: Int) -> String { "05000010" + String(format: "%02d", i) }
+        await book.create((0..<count).map { i in
+            let c = CNMutableContact()
+            (c.givenName, c.familyName, c.organizationName) = (tag + "-crowd", String(i), tag + "-0")
+            c.phoneNumbers = [CNLabeledValue(label: CNLabelPhoneNumberMobile, value: CNPhoneNumber(stringValue: number(i)))]
+            c.emailAddresses = [CNLabeledValue(label: CNLabelHome, value: "\(i)@example.com" as NSString)]
+            return Book.Edit(card: c, touched: true)
+        }, in: account)
+        func people() -> [Person] { book.data.people.filter { $0.card.givenName == tag + "-crowd" } }
+        /// Straight from the database: cards that still hold their number and email, and the companies on them.
+        func stored() -> (whole: Int, companies: Set<String>) {
+            guard let cards = try? backend.fullCards(people().map(\.id)) else { return (0, []) }
+            return (cards.count { $0.phoneNumbers.map(\.value.stringValue) == [number(Int($0.familyName) ?? -1)] && $0.emailAddresses.count == 1 }, Set(cards.map(\.organizationName)))
+        }
+        check("crowd: create", people().count == count && stored().whole == count)
+        for p in people().prefix(4) { try? backend.setNote("ملاحظة", p.id) }
+
+        let reader = Task.detached { var n = 0; while !Task.isCancelled { _ = try? backend.load(); n += 1 }; return n }
+        for round in 1...rounds {
+            await book.setCompany("\(tag)-\(round)", for: people())
+            let now = stored()
+            check("crowd: save \(round) kept \(now.whole) of \(count)", now.whole == count && now.companies == ["\(tag)-\(round)"])
+        }
+        reader.cancel()
+        let reads = await reader.value
+        log.notice("crowd: the list was read \(reads) times meanwhile")
+        await book.travel(back: true)
+        check("crowd: undo", stored().companies == ["\(tag)-\(rounds - 1)"] && stored().whole == count)
+        await book.travel(back: false)
+        check("crowd: redo", stored().companies == ["\(tag)-\(rounds)"] && stored().whole == count)
+        check("crowd: notes stay", people().count { (try? backend.note($0.id)) == "ملاحظة" } == min(4, count))
+        await book.delete(people(), withNotes: true)
+        check("crowd: delete", people().isEmpty)
+        await book.travel(back: true)
+        check("crowd: undo a deletion", people().count == count && stored().whole == count && people().count { (try? backend.note($0.id)) == "ملاحظة" } == min(4, count))
+        // Out of the way of the checks that come after this.
+        await book.delete(people())
     }
 }

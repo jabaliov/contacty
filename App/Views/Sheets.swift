@@ -488,6 +488,7 @@ struct InlineEditor: View {
         }
         .task { load() }
         .onChange(of: screen.typed) { if let typed = screen.typed { draft?.job = typed; remember() } }
+        .onChange(of: book.travels) { screen.unsaved = nil; load() }
         .onDisappear { screen.saveUnsaved(book) }
     }
 

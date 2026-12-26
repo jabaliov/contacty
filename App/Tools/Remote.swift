@@ -203,6 +203,8 @@ struct Args {
         case "unify_numbers": return try await unify(a)
         case "merge_contacts": return try await merge(a)
         case "delete_contacts": return try await delete(a)
+        case "list_changes": return try changes(a)
+        case "undo", "redo": return try await travel(back: tool == "undo", a)
         default: throw Failure(tr("Unknown command: \(tool)"))
         }
     }
@@ -337,6 +339,30 @@ struct Args {
         if try a.flag("full") != true, longest > 1000 { image = try PosterImage.scaled(image, 1000 / Double(longest)) }
         return ["id": shortID(p.id), "name": p.name, "kind": kind, "width": image.width, "height": image.height,
                 "jpeg": try PosterImage.encode(image, .jpeg, 0.9).base64EncodedString()] as [String: Any]
+    }
+
+    // MARK: Undo
+
+    private func describe(_ e: History.Entry) -> [String: Any] {
+        let people = Set(e.cards.map(book.history.current))
+        return ["id": e.id, "change": e.title, "date": e.date.ISO8601Format(), "contacts_changed": e.cards.count,
+                "contacts": data.people.filter { people.contains($0.id) }.prefix(20).map(brief)]
+    }
+    private func changes(_ a: Args) throws -> Any {
+        try a.only("limit")
+        let limit = try a.number("limit", 10, in: 1...History.limit)
+        return ["can_undo": book.history.undo.suffix(limit).reversed().map(describe), "can_redo": book.history.redo.suffix(limit).reversed().map(describe)] as [String: Any]
+    }
+    private func travel(back: Bool, _ a: Args) async throws -> Any {
+        try a.only("id", "confirm")
+        guard let e = back ? book.nextUndo : book.nextRedo else { throw Failure(back ? tr("There is nothing to undo.") : tr("There is nothing to redo.")) }
+        // Another change may have come between the preview and the yes.
+        if let id = try a.text("id"), id != e.id { throw Failure(tr("The last change is not the one you asked for any more. Look at it again with list_changes.")) }
+        guard try a.flag("confirm") == true else { return ["needs_confirmation": true, (back ? "would_undo" : "would_redo"): describe(e)] as [String: Any] }
+        let note = try await saving { await book.travel(back: back) }
+        var d: [String: Any] = [(back ? "undone" : "redone"): e.title, "contacts_changed": e.cards.count, "contacts": fresh(e.cards.prefix(50).map(book.history.current))]
+        if let note { d["note"] = note }
+        return d
     }
 
     // MARK: Changing things

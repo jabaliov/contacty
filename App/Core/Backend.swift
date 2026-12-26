@@ -55,6 +55,11 @@ struct Failure: LocalizedError {
 final class SystemBackend: Backend, @unchecked Sendable {
     let store = CNContactStore()
 
+    /// Reading and saving take turns. When this app reads contacts while it saves many of them, the save reports success but
+    /// numbers can come off their cards: they stay in the database without an owner, and no app shows them.
+    /// It happens with separate stores too, so one lock serves the whole app.
+    private static let turn = NSRecursiveLock()
+
     static let listKeys: [CNKeyDescriptor] = [
         CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
     ] + ([
@@ -89,20 +94,25 @@ final class SystemBackend: Backend, @unchecked Sendable {
         request.predicate = predicate
         // Linked cards stay separate so each edit lands in exactly one account.
         request.unifyResults = false
-        var list: [CNContact] = []
-        try store.enumerateContacts(with: request) { c, _ in list.append(c) }
-        return list
-    }
-
-    func loadAccounts() throws -> [Account] {
-        try store.containers(matching: nil).map { c in
-            let groups = try store.groups(matching: CNGroup.predicateForGroupsInContainer(withIdentifier: c.identifier))
-            return Account(id: c.identifier, name: Self.title(c), isLocal: c.type == .local,
-                           groups: groups.map { GroupInfo(id: $0.identifier, name: $0.name, accountID: c.identifier) })
+        return try Self.turn.withLock {
+            var list: [CNContact] = []
+            try store.enumerateContacts(with: request) { c, _ in list.append(c) }
+            return list
         }
     }
 
-    func load() throws -> Snapshot {
+    func loadAccounts() throws -> [Account] {
+        try Self.turn.withLock {
+            try store.containers(matching: nil).map { c in
+                let groups = try store.groups(matching: CNGroup.predicateForGroupsInContainer(withIdentifier: c.identifier))
+                return Account(id: c.identifier, name: Self.title(c), isLocal: c.type == .local,
+                               groups: groups.map { GroupInfo(id: $0.identifier, name: $0.name, accountID: c.identifier) })
+            }
+        }
+    }
+
+    func load() throws -> Snapshot { try Self.turn.withLock { try read() } }
+    private func read() throws -> Snapshot {
         // Photos are left out here and read one by one as they scroll into view: with thousands of cards they dominate.
         let clock = ContinuousClock(), start = clock.now
         var data = Snapshot(accounts: try loadAccounts())
@@ -153,7 +163,8 @@ final class SystemBackend: Backend, @unchecked Sendable {
         return g
     }
 
-    func perform(_ changes: [Change]) throws {
+    func perform(_ changes: [Change]) throws { try Self.turn.withLock { try save(changes) } }
+    private func save(_ changes: [Change]) throws {
         let request = CNSaveRequest()
         var removals: [(card: CNContact, groupID: String)] = []
         for change in changes {

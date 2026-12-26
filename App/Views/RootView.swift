@@ -597,7 +597,7 @@ struct Questions: ViewModifier {
             Button("Cancel", role: .cancel) {}
         } message: { q in
             switch q {
-            case .delete: Text("This deletes from your account and your iPhone. A vCard copy is kept first, which you can import later. It does not include the notes field.")
+            case .delete: Text("This deletes from your account and your iPhone. You can undo it (⌘Z), and a copy is kept in the backups folder. Neither includes the notes field.")
             case .deleteGroup: Text("The group is deleted from all your devices. The contacts in it stay.")
             case .removeCompany(let c):
                 Text("The company is removed from \(c.count) cards, and all contacts stay. A card with no name other than the company keeps it as its name.")

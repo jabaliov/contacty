@@ -33,6 +33,7 @@ struct Detail: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .toolbar {
+            ToolbarItem { UndoButton() }
             if screen.scope != .issues {
                 ToolbarSpacer(.fixed)
                 ToolbarItem { EditSwitch() }

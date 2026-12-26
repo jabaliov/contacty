@@ -2,11 +2,12 @@ import Contacts
 import Foundation
 
 enum IssueKind: String, CaseIterable, Identifiable, Sendable {
-    case samePhone, sameEmail, sameName, repeated, phoneFormat, badPhone, badEmail, nameInCompany, noName, spaces, unreachable
+    case strayPhone, samePhone, sameEmail, sameName, repeated, phoneFormat, badPhone, badEmail, nameInCompany, noName, spaces, unreachable
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .strayPhone: tr("Number outside the phone field")
         case .samePhone: tr("Same number on more than one card")
         case .sameEmail: tr("Same email on more than one card")
         case .sameName: tr("Same name on more than one card")
@@ -22,6 +23,7 @@ enum IssueKind: String, CaseIterable, Identifiable, Sendable {
     }
     var advice: String {
         switch self {
+        case .strayPhone: tr("The card has no phone number, but its number is written in a social profile or messaging account. WhatsApp and the call screen look only at the phone field. Repair writes it there and leaves the rest as it is.")
         case .samePhone, .sameEmail: tr("If the cards are for the same person, merge them. If they are for different people, choose who owns the number or email, or ignore this if they share it.")
         case .sameName: tr("If the cards are for the same person, merge them. If only the names are alike, ignore this.")
         case .repeated: tr("The same value is written more than once. One copy stays and the rest go.")
@@ -36,6 +38,7 @@ enum IssueKind: String, CaseIterable, Identifiable, Sendable {
     }
     var icon: String {
         switch self {
+        case .strayPhone: "phone.badge.plus"
         case .samePhone, .sameEmail, .sameName: "person.2"
         case .repeated: "doc.on.doc"
         case .phoneFormat: "globe"
@@ -49,7 +52,7 @@ enum IssueKind: String, CaseIterable, Identifiable, Sendable {
     }
     var isShared: Bool { self == .samePhone || self == .sameEmail || self == .sameName }
     /// Safe to repair for many cards at once: the result needs no judgement.
-    var isSafe: Bool { self == .repeated || self == .phoneFormat || self == .spaces }
+    var isSafe: Bool { self == .strayPhone || self == .repeated || self == .phoneFormat || self == .spaces }
 }
 
 struct Issue: Identifiable, Sendable {
@@ -71,6 +74,7 @@ enum Doctor {
             let c = p.card
             let phones = c.phoneNumbers.map(\.value.stringValue), emails = c.emailAddresses.map { $0.value as String }
             if Set(phones.map(canonical)).count < phones.count || Set(emails.map { $0.lowercased() }).count < emails.count { add(.repeated) }
+            if !strayPhones(c).isEmpty { add(.strayPhone) }
             if phones.contains(where: { repairedPhone($0) != nil }) { add(.phoneFormat) }
             for v in phones where repairedPhone(v) == nil && phoneProblem(v) != nil { add(.badPhone, v) }
             for v in emails where emailProblem(v) { add(.badEmail, v) }
@@ -85,6 +89,18 @@ enum Doctor {
         let order = Dictionary(uniqueKeysWithValues: IssueKind.allCases.enumerated().map { ($1, $0) })
         // The index keeps the alphabetical order inside each kind.
         return all.enumerated().sorted { (order[$0.element.kind]!, $0.offset) < (order[$1.element.kind]!, $1.offset) }.map(\.element)
+    }
+
+    /// Numbers written only in a social profile or messaging account, on a card without a phone number. Apps such as WhatsApp leave them there.
+    static func strayPhones(_ c: CNContact) -> [String] {
+        guard c.phoneNumbers.isEmpty else { return [] }
+        var seen = Set<String>()
+        return (c.socialProfiles.map(\.value.username) + c.instantMessageAddresses.map(\.value.username)).compactMap { raw in
+            let text = raw.filter { !"\u{200E}\u{200F}\u{202A}\u{202C}\u{202D}\u{2066}\u{2069}".contains($0) }.trimmingCharacters(in: .whitespaces)
+            guard (9...15).contains(Normalize.digits(text).count), text.allSatisfy({ $0.isNumber || " +()-".contains($0) }), phoneProblem(text) == nil else { return nil }
+            let number = Normalize.saudiMobile(text) ?? text
+            return seen.insert(canonical(number)).inserted ? number : nil
+        }
     }
 
     /// One spelling for 05x, 9665x and +9665x.
@@ -158,6 +174,8 @@ enum Doctor {
 
     static func repair(_ kind: IssueKind, _ c: CNMutableContact) {
         switch kind {
+        case .strayPhone:
+            c.phoneNumbers = strayPhones(c).map { CNLabeledValue(label: CNLabelPhoneNumberMobile, value: CNPhoneNumber(stringValue: $0)) }
         case .repeated:
             // Of two spellings of one number, the international one stays.
             let phones = c.phoneNumbers
@@ -188,6 +206,7 @@ enum Doctor {
 
     /// What a repair would turn into what; an empty second half means removed.
     static func preview(_ kind: IssueKind, _ p: Person) -> [(before: String, after: String)] {
+        if kind == .strayPhone { return strayPhones(p.card).map { (tr("No number"), $0) } }
         let c = p.card.mutableCopy() as! CNMutableContact
         repair(kind, c)
         var list: [(String, String)] = []

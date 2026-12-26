@@ -18,7 +18,7 @@ jobs:
   build:
     name: Release build
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -40,6 +40,24 @@ jobs:
           "$app/Helpers/contacty" search "Sarah Bennett" | grep "total: 1"
           echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | "$app/Helpers/contacty" mcp | grep -o '"search_contacts"'
           kill $pid
+      - name: Saving, undo and notes on a real contacts database
+        run: |
+          app=build/dd/Build/Products/Release/Contacty.app; id=io.github.jabaliov.contacty
+          for db in "$HOME/Library" /Library; do   # the runner has nobody to press Allow
+            sudo sqlite3 "$db/Application Support/com.apple.TCC/TCC.db" \
+              "insert or replace into access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) values ('kTCCServiceAddressBook','$id',0,2,3,1,'UNUSED',0);" \
+              "insert or replace into access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier_type,indirect_object_identifier,flags) values ('kTCCServiceAppleEvents','$id',0,2,3,1,0,'com.apple.AddressBook',0);"
+          done
+          sudo killall tccd || true
+          open -n "$app" --args --selfcheck --crowd 32 -AppleLanguages "(en)" -ApplePersistenceIgnoreState YES
+          results() { log show --last 15m --style compact --predicate "subsystem == '$id' && category == 'selfcheck'"; }
+          for _ in $(seq 90); do sleep 5; results | grep -q "DONE failures=" && break; done
+          results | tee selfcheck.txt | grep -v "PASS"; grep -c PASS selfcheck.txt
+          # Numbers without an owner are what a lost number leaves behind.
+          for f in "$HOME/Library/Application Support/AddressBook/AddressBook-v22.abcddb" "$HOME/Library/Application Support/AddressBook/Sources"/*/AddressBook-v22.abcddb; do
+            if [ -f "$f" ]; then n=$(sudo sqlite3 "$f" "select count(*) from ZABCDPHONENUMBER where ZOWNER is null"); echo "numbers without an owner: $n"; [ "$n" = 0 ]; fi
+          done
+          grep -q "DONE failures=0" selfcheck.txt
   checks:
     name: Privacy and scripts
     runs-on: ubuntu-latest

@@ -39,8 +39,11 @@ contacty: إدارة جهات الاتصال من سطر الأوامر
   contacty group-to-value "المجموعة" city [--value "…"] [--keep-existing] [--delete-group] [--yes]
 
   contacty issues [النوع]                         المشاكل المكتشفة
-  contacty fix repeated|phoneFormat|spaces|badEmail [ID…]
+  contacty fix strayPhone|repeated|phoneFormat|spaces|badEmail [ID…]
   contacty unify-numbers ID… | --all              أرقام الجوال السعودية بصيغة ‎+966
+
+  contacty changes [--limit N]                   التغييرات التي يمكن التراجع عنها
+  contacty undo [--yes]  |  redo [--yes]         التراجع عن آخر تغيير، أو إعادته
 
   contacty mcp                                   خادم MCP للمساعدات الذكية
   contacty tools                                 أدوات MCP ومدخلاتها
@@ -84,8 +87,11 @@ contacty: manage your contacts from the command line
   contacty group-to-value GROUP city [--value "…"] [--keep-existing] [--delete-group] [--yes]
 
   contacty issues [KIND]                         what looks wrong
-  contacty fix repeated|phoneFormat|spaces|badEmail [ID…]
+  contacty fix strayPhone|repeated|phoneFormat|spaces|badEmail [ID…]
   contacty unify-numbers ID… | --all             Saudi mobile numbers in the +966 form
+
+  contacty changes [--limit N]                   Changes that can be undone
+  contacty undo [--yes]  |  redo [--yes]         Take back the last change, or repeat it
 
   contacty mcp                                   MCP server for AI assistants
   contacty tools                                 the MCP tools and what they take
